@@ -1241,7 +1241,8 @@ class UtilTest(testutil.TestCase):
       self.assertTrue(util.is_web(good), good)
 
     for bad in (None, 3, '', ['http://foo'], 'foo', 'foo.com/bar',
-                'tag:foo.com:bar', 'acct:x@y.z', 'http:/x'):
+                'tag:foo.com:bar', 'acct:x@y.z', 'http:/x', 'http://',
+                'https:///foo', 'http://?x', 'http://[', 'wss://'):
       self.assertFalse(util.is_web(bad), bad)
 
     self.assertFalse(util.is_web('wss://foo.com/'))

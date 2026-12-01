@@ -757,9 +757,19 @@ def is_web(url, websocket=False):
   Args:
     websocket (bool): if True, also return True for ws and wss URLs.
   """
-  return (isinstance(url, str)
+  if not (isinstance(url, str)
           and (url.startswith(('http://', 'https://'))
-               or (websocket and url.startswith(('ws://', 'wss://')))))
+               or (websocket and url.startswith(('ws://', 'wss://'))))):
+    return False
+
+  try:
+    if not urlparse(url).netloc:
+      return False
+  except ValueError:
+    return False
+
+  return True
+
 
 def is_url(url):
   """Returns True if the argument is a URL, False otherwise.

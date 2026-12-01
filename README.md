@@ -38,6 +38,7 @@ _Non-breaking changes:_
   * `requests_fn` etc: with `gateway=True`, attach the underlying `requests.Response` to raised `BadGateway`s as `requests_response`.
   * `requests_fn` etc: with `gateway=True`, when the punycode retry for an invalid IDNA 2008 domain also fails, raise `BadRequest` (HTTP 400) instead of the raw `InvalidURL`.
   * `GrpcLoggingInterceptor` is now only defined if `grpcio` is installed.
+  * `is_web`: return False for URLs without a host, eg `http://` or `https:///foo`.
 * Drop `grpcio` dependency.
 
 
