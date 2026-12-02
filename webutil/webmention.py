@@ -7,12 +7,13 @@ import logging
 import re
 from urllib.parse import urlparse, urljoin
 
+import requests
+
 from . import util
 
 logger = logging.getLogger(__name__)
 
-LINK_HEADER_RE = re.compile(
-  r'''<([^>]+)>; rel=["']?(https?://)?webmention(\.org/?)?["']?''')
+WEBMENTION_REL_RE = re.compile(r'(https?://)?webmention(\.org/?)?')
 
 Endpoint = namedtuple('Endpoint', ('endpoint', 'response'))
 """Returned by :class:`discover`.
@@ -54,10 +55,10 @@ def discover(url, follow_meta_refresh=False, **requests_kwargs):
   # https://github.com/snarfed/bridgy/issues/1012
 
   # look in headers
-  for link in resp.headers.get('Link', '').split(','):
-    match = LINK_HEADER_RE.search(link)
-    if match:
-      endpoint = util.fragmentless(urljoin(url, match.group(1)))
+  for link in requests.utils.parse_header_links(resp.headers.get('Link', '')):
+    if any(WEBMENTION_REL_RE.fullmatch(rel)
+           for rel in link.get('rel', '').split()):
+      endpoint = util.fragmentless(urljoin(url, link['url']))
       logger.debug(f'Webmention discovery: got endpoint in Link header: {endpoint}')
       return Endpoint(endpoint, resp)
 

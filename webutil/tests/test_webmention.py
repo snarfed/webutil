@@ -127,6 +127,16 @@ class DiscoverTest(testutil.TestCase):
       'Link': '<http://1>; rel="webmention", <http://2>; rel="webmention"',
     })
 
+  def test_header_comma_in_url(self):
+    self._test('http://endpoint/a,b', '', response_headers={
+      'Link': '<http://endpoint/a,b>; rel="webmention"',
+    })
+
+  def test_header_multiple_rels(self):
+    self._test('http://endpoint', '', response_headers={
+      'Link': '<http://endpoint>; rel="other webmention"',
+    })
+
   def test_header_empty(self):
     self._test(None, '', response_headers={
       'Link': '<http://endpoint>; rel=""',
