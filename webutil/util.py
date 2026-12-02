@@ -69,6 +69,11 @@ except ImportError:
   OAuth2Error = None
 
 try:
+  import requests_oauth2client
+except ImportError:
+  requests_oauth2client = None
+
+try:
   import urllib3
 except ImportError:
   if requests:
@@ -1503,6 +1508,12 @@ def interpret_http_exception(exception):
   elif OAuth2Error and isinstance(e, OAuth2Error):
     code = e.status_code
     body = str(e)
+
+  elif (requests_oauth2client
+        and isinstance(e, requests_oauth2client.OAuth2Error)):
+    code = ('401' if isinstance(e, requests_oauth2client.InvalidGrant)
+            else e.response.status_code)
+    body = e.response.text
 
   elif websockets and isinstance(e, InvalidStatus):
     code = str(e.response.status_code)

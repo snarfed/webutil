@@ -24,6 +24,7 @@ import httplib2
 from oauthlib.oauth2.rfc6749.errors import OAuth2Error, TokenExpiredError
 import prawcore.exceptions
 import requests
+import requests_oauth2client
 from requests_hardened.ip_filter import InvalidIPAddress
 from requests_hardened.ip_filter_adapter import IPFilterAdapter
 import tumblpy
@@ -973,6 +974,16 @@ class UtilTest(testutil.TestCase):
     self.assertEqual(('403', 'foo'), ihc(ex))
 
     self.assertEqual(('400', '(token_expired) foo'), ihc(TokenExpiredError('foo')))
+
+    ex = requests_oauth2client.InvalidGrant(
+      testutil.requests_response({'error': 'invalid_grant'}, status=400),
+      client=None, error='invalid_grant', description='Session expired')
+    self.assertEqual(('401', '{\n  "error": "invalid_grant"\n}'), ihc(ex))
+
+    ex = requests_oauth2client.ServerError(
+      testutil.requests_response('foo', status=503),
+      client=None, error='server_error')
+    self.assertEqual(('503', 'foo'), ihc(ex))
 
     # Flickr
     #
