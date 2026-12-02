@@ -548,10 +548,28 @@ class XrdOrJrdTest(unittest.TestCase):
                  ):
       self.assert_jrd(resp)
 
-  def test_xrd_or_jrd_handler_accept_header_order(self):
-    self.assert_jrd(self.client.get('/', headers={
-      'Accept': 'application/jrd+json,application/xrd+xml',
-    }))
+  def test_xrd_or_jrd_handler_accept_header_quality(self):
     self.assert_xrd(self.client.get('/', headers={
-      'Accept': 'application/xrd+xml,application/jrd+json',
+      'Accept': 'application/jrd+json; q=0.5, application/xrd+xml',
     }))
+
+    self.TestView.DEFAULT_TYPE = flask_util.XrdOrJrd.XRD
+    self.assert_jrd(self.client.get('/', headers={
+      'Accept': 'application/jrd+json, application/xrd+xml; q=0.5',
+    }))
+
+  def test_xrd_or_jrd_handler_accept_header_equal_quality_uses_default(self):
+    self.assert_jrd(self.client.get('/', headers={
+      'Accept': 'application/xrd+xml, application/jrd+json',
+    }))
+
+    self.TestView.DEFAULT_TYPE = flask_util.XrdOrJrd.XRD
+    self.assert_xrd(self.client.get('/', headers={
+      'Accept': 'application/jrd+json, application/xrd+xml',
+    }))
+
+  def test_xrd_or_jrd_handler_accept_header_other_types_use_default(self):
+    self.TestView.DEFAULT_TYPE = flask_util.XrdOrJrd.XRD
+    for accept in 'application/activity+json', 'text/html', '*/*':
+      with self.subTest(accept=accept):
+        self.assert_xrd(self.client.get('/', headers={'Accept': accept}))

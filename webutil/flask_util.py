@@ -629,6 +629,8 @@ class XrdOrJrd(View):
   """
   JRD = 'jrd'
   XRD = 'xrd'
+  JRD_CONTENT_TYPES = ('application/jrd+json', 'application/json')
+  XRD_CONTENT_TYPES = ('application/xrd+xml', 'application/xml', 'text/xml')
   DEFAULT_TYPE = JRD
   """Either ``JRD`` or ``which``, the type to return by default if the request
   doesn't ask for one explicitly with the Accept header."""
@@ -654,19 +656,18 @@ class XrdOrJrd(View):
     elif ext in ('.xrd', '.xml') or format in ('xrd', 'xml'):
       return self.XRD
 
-    # We don't do full content negotiation (Accept Header parsing); we just
-    # check whether jrd/json and xrd/xml are in the header, and if they both
-    # are, which one comes first. :/
-    # https://developer.mozilla.org/en-US/docs/Web/HTTP/Content_negotiation
-    accept = request.headers.get('Accept', '').lower()
-    jrd = re.search(r'jrd|json', accept)
-    xrd = re.search(r'xrd|xml', accept)
-    if jrd and (not xrd or jrd.start() < xrd.start()):
+    # offer the default type first so that it wins ties
+    assert self.DEFAULT_TYPE in (self.JRD, self.XRD)
+    offers = self.JRD_CONTENT_TYPES + self.XRD_CONTENT_TYPES
+    if self.DEFAULT_TYPE == self.XRD:
+      offers = self.XRD_CONTENT_TYPES + self.JRD_CONTENT_TYPES
+
+    match = request.accept_mimetypes.best_match(offers)
+    if match in self.JRD_CONTENT_TYPES:
       return self.JRD
-    elif xrd and (not jrd or xrd.start() < jrd.start()):
+    elif match in self.XRD_CONTENT_TYPES:
       return self.XRD
 
-    assert self.DEFAULT_TYPE in (self.JRD, self.XRD)
     return self.DEFAULT_TYPE
 
   @headers({'Vary': 'Accept'})
