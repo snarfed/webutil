@@ -684,6 +684,28 @@ def is_homepage(url):
           and not parsed.query and not parsed.fragment)
 
 
+def content_type(resp):
+  """Returns a response's media type, without parameters, lower case.
+
+  For example, returns ``text/html`` for ``Content-Type: Text/HTML; charset=utf-8``.
+
+  Related but not the same:
+
+  * :func:`werkzeug.http.parse_options_header`
+  * :attr:`werkzeug.wrappers.Response.mimetype`
+  * :func:`requests.utils._parse_content_type_header`
+  * :meth:`email.message.Message.get_content_type`
+
+  Args:
+    resp (requests.Response)
+
+  Returns:
+    str: or None if the response has no ``Content-Type``
+  """
+  if type := resp.headers.get('Content-Type'):
+    return type.split(';')[0].strip().lower()
+
+
 def fragmentless(url):
   """Strips the fragment (e.g. '#foo') from a URL.
 
@@ -2614,8 +2636,7 @@ def fetch_mf2(url, get_fn=requests_get, gateway=False, require_backlink=None,
   resp = get_fn(fragmentless(url), gateway=gateway, **kwargs)
   resp.raise_for_status()
 
-  content_type = resp.headers.get('Content-Type')
-  if content_type and content_type.split(';')[0].strip() != 'text/html':
+  if (type := content_type(resp)) and type != 'text/html':
     return None
 
   if require_backlink:

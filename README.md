@@ -40,8 +40,9 @@ _Non-breaking changes:_
   * `GrpcLoggingInterceptor` is now only defined if `grpcio` is installed.
   * `is_web`: return False for URLs without a host, eg `http://` or `https:///foo`.
   * `interpret_http_exception`: support `requests_oauth2client.OAuth2Error`. Map `InvalidGrant` to HTTP 401.
+  * Add new `content_type` function that returns a response's lower case media type, without parameters.
 * `webmention`:
-  * `discover`: improvements for parsing `Link` headers, including URLs with commas and multiple `rel` values.
+  * `discover`: improvements for parsing `Link` headers, including URLs with commas and multiple `rel` values. Match `Content-Type` case-insensitively.
 * Drop `grpcio` dependency.
 
 

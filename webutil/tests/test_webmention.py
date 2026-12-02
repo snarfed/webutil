@@ -93,6 +93,10 @@ class DiscoverTest(testutil.TestCase):
     self._test('http://foo/bar', '<link rel="http://webmention.org/" href="/bar">',
                response_headers={'Content-Type': 'text/html; charset=utf-8'})
 
+  def test_html_content_type_html_uppercase(self):
+    self._test('http://foo/bar', '<link rel="http://webmention.org/" href="/bar">',
+               response_headers={'Content-Type': 'Text/HTML'})
+
   def test_html_content_type_other(self):
     self._test(None, '<link rel="http://webmention.org/" href="/bar">',
                response_headers={'Content-Type': 'text/json'})

@@ -338,6 +338,19 @@ class UtilTest(testutil.TestCase):
       ):
       self.assertEqual(expected, util.fragmentless(url))
 
+  def test_content_type(self):
+    for expected, content_type in (
+        ('text/html', 'text/html'),
+        ('text/html', 'text/html; charset=utf-8'),
+        ('text/html', ' Text/HTML ;charset=UTF-8'),
+        ('application/ld+json',
+         'application/ld+json; profile="https://www.w3.org/ns/activitystreams"'),
+      ):
+      self.assertEqual(expected, util.content_type(
+        requests_response('', content_type=content_type)))
+
+    self.assertIsNone(util.content_type(requests_response('', content_type='None')))
+
   def test_is_homepage(self):
     for url in ('http://foo', 'http://foo/', 'https://foo.com', 'https://foo.com/',
                 'https://foo.com/?', 'https://foo.com/#'):

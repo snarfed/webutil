@@ -63,8 +63,8 @@ def discover(url, follow_meta_refresh=False, **requests_kwargs):
       return Endpoint(endpoint, resp)
 
   # if no header, require HTML content
-  content_type = resp.headers.get('content-type')
-  if content_type and content_type.split(';')[0] != 'text/html':
+  content_type = util.content_type(resp)
+  if content_type and content_type != 'text/html':
     logger.debug(f'Webmention discovery: no endpoint in headers and content type {content_type} is not HTML')
     return Endpoint(None, resp)
 
