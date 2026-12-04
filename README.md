@@ -35,6 +35,8 @@ _Non-breaking changes:_
 
 * `appengine_config`:
   * On Cloud Run, include the project id in log entries' trace ids so that Cloud Logging links them to their requests and traces.
+* `flask_util`:
+  * Add new `block_cross_origin` `before_request` handler for CSRF protection based on Fetch Metadata headers, with `exempt_paths` and a `report_only` mode.
 * `util`:
   * `requests_fn` etc: with `gateway=True`, attach the underlying `requests.Response` to raised `BadGateway`s as `requests_response`.
   * `requests_fn` etc: with `gateway=True`, when the punycode retry for an invalid IDNA 2008 domain also fails, raise `BadRequest` (HTTP 400) instead of the raw `InvalidURL`.

@@ -103,6 +103,60 @@ class FlaskUtilTest(unittest.TestCase):
                            headers={'User-Agent': 'meta-externalagent'})
     self.assertEqual(200, resp.status_code)
 
+  def test_block_cross_origin(self):
+    self.app.before_request(flask_util.block_cross_origin())
+
+    @self.app.route('/', methods=['GET', 'POST', 'PUT', 'DELETE'])
+    def fn():
+      return 'ok'
+
+    for method, headers, expected in (
+        # safe methods are always allowed
+        ('GET', {'Sec-Fetch-Site': 'cross-site'}, 200),
+        ('HEAD', {'Sec-Fetch-Site': 'cross-site'}, 200),
+        ('OPTIONS', {'Sec-Fetch-Site': 'cross-site'}, 200),
+        # non-browser clients send neither header
+        ('POST', {}, 200),
+        ('POST', {'Sec-Fetch-Site': 'same-origin'}, 200),
+        ('POST', {'Sec-Fetch-Site': 'none'}, 200),
+        ('POST', {'Sec-Fetch-Site': 'same-site'}, 403),
+        ('POST', {'Sec-Fetch-Site': 'cross-site'}, 403),
+        ('PUT', {'Sec-Fetch-Site': 'cross-site'}, 403),
+        ('DELETE', {'Sec-Fetch-Site': 'cross-site'}, 403),
+        # older browsers without Sec-Fetch-Site fall back to Origin
+        ('POST', {'Origin': 'http://localhost'}, 200),
+        ('POST', {'Origin': 'https://evil.example'}, 403),
+        ('POST', {'Origin': 'null'}, 403),
+    ):
+      with self.subTest(method=method, headers=headers):
+        resp = self.client.open('/', method=method, headers=headers)
+        self.assertEqual(expected, resp.status_code)
+
+  def test_block_cross_origin_exempt_paths(self):
+    self.app.before_request(flask_util.block_cross_origin(exempt_paths=['/api/']))
+
+    @self.app.post('/api/foo')
+    def api():
+      return 'ok'
+
+    @self.app.post('/apix')
+    def apix():
+      return 'ok'
+
+    headers = {'Sec-Fetch-Site': 'cross-site'}
+    self.assertEqual(200, self.client.post('/api/foo', headers=headers).status_code)
+    self.assertEqual(403, self.client.post('/apix', headers=headers).status_code)
+
+  def test_block_cross_origin_report_only(self):
+    self.app.before_request(flask_util.block_cross_origin(report_only=True))
+
+    @self.app.post('/')
+    def fn():
+      return 'ok'
+
+    resp = self.client.post('/', headers={'Sec-Fetch-Site': 'cross-site'})
+    self.assertEqual(200, resp.status_code)
+
   def test_cached(self):
     cache = Cache(self.app)
     calls = 0

@@ -402,6 +402,56 @@ def block(cidrs=(), user_agents=()):
   return handler
 
 
+def block_cross_origin(exempt_paths=(), report_only=False):
+  """Returns a Flask ``before_request`` handler that blocks cross-origin requests.
+
+  CSRF protection based on browsers' Fetch Metadata headers instead of tokens.
+  Rejects unsafe (non-GET/HEAD/OPTIONS) requests whose ``Sec-Fetch-Site`` is
+  anything other than ``same-origin`` or ``none``, including ``same-site``. If
+  there's no ``Sec-Fetch-Site``, falls back to checking that ``Origin`` matches
+  ``Host``. Allows requests with neither header, since they're not from browsers.
+  Blocked requests are aborted with HTTP 403. Install with::
+
+      app.before_request(block_cross_origin(exempt_paths=[...]))
+
+  Logic is based on https://words.filippo.io/csrf/
+
+  More background:
+  https://community.owasp.org/attacks/csrf
+  https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/CSRF#fetch_metadata
+  https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Site
+
+  Args:
+    exempt_paths (sequence of str): path prefixes to allow cross-origin
+      requests to, eg APIs that browser clients on other sites call with bearer
+      tokens
+    report_only (bool): if True, only log requests that would be blocked, don't
+      block them
+  """
+  def handler():
+    if (request.method in ('GET', 'HEAD', 'OPTIONS')
+        or any(request.path.startswith(p) for p in exempt_paths)):
+      return
+
+    site = request.headers.get('Sec-Fetch-Site')
+    origin = request.headers.get('Origin')
+    if site:
+      if site in ('same-origin', 'none'):
+        return
+    elif not origin or urllib.parse.urlparse(origin).netloc == request.host:
+      return
+
+    msg = f'cross-origin {request.method} {request.path} , Sec-Fetch-Site {site} Origin {origin}'
+    if report_only:
+      logger.warning(f'Would block {msg}')
+      return
+
+    logger.info(f'Blocking {msg}')
+    abort(403)
+
+  return handler
+
+
 def cached(cache, timeout, headers=(), http_5xx=False):
   """Thin flask-cache wrapper that supports timedelta and cache query param.
 
