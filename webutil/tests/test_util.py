@@ -39,6 +39,7 @@ from websockets.exceptions import (
   InvalidStatusCode,
   ProtocolError,
 )
+from werkzeug.datastructures import Headers
 from werkzeug.exceptions import BadGateway, BadRequest
 
 from .. import testutil, util
@@ -877,6 +878,33 @@ class UtilTest(testutil.TestCase):
       ('http://a.com?x=R+%C3%87', 'http://a.com', 'x', 'R Ç'),
     ):
       self.assertEqual((expected, val), util.remove_query_param(input, param))
+
+  @patch('webutil.util.PROD', True)
+  def test_redact(self):
+    self.assertIsNone(util.redact(None))
+    self.assertEqual('', util.redact(''))
+    self.assertEqual('<redacted>', util.redact('sekret'))
+    self.assertEqual({
+      'x': 'y',
+      'Authorization': '<redacted>',
+      'nested': {'accessJwt': '<redacted>', 'refreshJwt': '<redacted>', 'z': 1},
+      'list': [{'password': '<redacted>'}, 'a'],
+    }, util.redact({
+      'x': 'y',
+      'Authorization': 'Bearer sekret',
+      'nested': {'accessJwt': 'sekret', 'refreshJwt': 'sekret', 'z': 1},
+      'list': [{'password': 'sekret'}, 'a'],
+    }))
+
+    for headers in (Headers({'Authorization': 'sekret', 'X': 'y'}),
+                    requests.structures.CaseInsensitiveDict(
+                      {'Authorization': 'sekret', 'X': 'y'})):
+      self.assertEqual({'Authorization': '<redacted>', 'X': 'y'},
+                       util.redact(headers))
+
+  def test_redact_not_prod(self):
+    self.assertEqual('sekret', util.redact('sekret'))
+    self.assertEqual({'password': 'sekret'}, util.redact({'password': 'sekret'}))
 
   def test_parse_http_equiv(self):
     for input, expected in (

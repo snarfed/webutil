@@ -2,7 +2,7 @@
 import base64
 import calendar
 import collections
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 import contextlib
 from datetime import datetime, timedelta, timezone
 import functools
@@ -34,8 +34,9 @@ import requests
 from requests_hardened import Config, HTTPSession, ip_filter
 from requests_hardened.ip_filter import get_ip_address, InvalidIPAddress
 from requests_hardened.ip_filter_adapter import IPFilterAdapter
+from werkzeug.datastructures import Headers
 
-from .appengine_info import DEBUG, TESTING, LOCAL_SERVER
+from .appengine_info import DEBUG, TESTING, LOCAL_SERVER, PROD
 
 try:
   import mf2util
@@ -302,6 +303,31 @@ INVISIBLE_CHARS = {
   + list(range(0x2028, 0x202F))    # line/paragraph separators
   + [0xfeff]                       # Zero width no-break space (BOM)
 }
+
+REDACT_KEYS = frozenset((
+  'access_token',
+  'access_token_secret',
+  'accessjwt',
+  'authorization',
+  'client_assertion',
+  'client_secret',
+  'code',
+  'code_verifier',
+  'consumer_secret',
+  'cookie',
+  'dpop',
+  'id_token',
+  'oauth_token_secret',
+  'oauth_verifier',
+  'password',
+  'plc_code',
+  'refresh_token',
+  'refreshjwt',
+  'secret',
+  'set-cookie',
+  'token',
+))
+"""Lower case dict keys whose values :func:`redact` redacts."""
 
 
 class Struct(object):
@@ -1395,6 +1421,42 @@ def generate_secret():
   return base64.urlsafe_b64encode(os.urandom(16))
 
 
+def redact(val):
+  """Redacts secrets, for logging. Does nothing outside prod.
+
+  If ``val`` is a dict, other mapping, or HTTP headers, returns a dict copy
+  with the values of :const:`REDACT_KEYS` redacted, case-insensitive,
+  recursively, including inside lists. Otherwise, redacts ``val`` itself.
+
+  Args:
+    val: dict, other mapping, :class:`werkzeug.datastructures.Headers`, str,
+      or other value
+
+  Returns:
+    dict or str: ``'<redacted>'``, a redacted dict, or ``val`` unchanged if
+    it's falsy or we're not in prod, ie in tests or a local server
+  """
+  if not PROD or not val:
+    return val
+
+  def _redact(obj):
+    if isinstance(obj, (Mapping, Headers)):
+      return {
+        k: ('<redacted>' if isinstance(k, str) and k.strip().lower() in REDACT_KEYS
+            else _redact(v))
+        for k, v in obj.items()
+      }
+    elif isinstance(obj, (list, tuple)):
+      return [_redact(elem) for elem in obj]
+
+    return obj
+
+  if isinstance(val, (Mapping, Headers)):
+    return _redact(val)
+
+  return '<redacted>'
+
+
 def is_int(arg):
   """Returns True if arg can be converted to an integer, False otherwise."""
   try:
@@ -2118,13 +2180,13 @@ def check_ssrf(hostname):
 
 
 def _prune(kwargs, log_data=True):
-  return {
+  return redact({
     k: v for k, v in list(kwargs.items())
     if k is not None and v is not None
     and k not in ('allow_redirects', 'auth', 'gateway', 'headers', 'stream',
                   'timeout')
     and (log_data or k not in ('data', 'json'))
-  }
+  })
 
 
 @cached(follow_redirects_cache, lock=follow_redirects_cache_lock,

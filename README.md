@@ -42,6 +42,8 @@ _Non-breaking changes:_
   * `is_web`: return False for URLs without a host, eg `http://` or `https:///foo`.
   * `interpret_http_exception`: support `requests_oauth2client.OAuth2Error`. Map `InvalidGrant` to HTTP 401.
   * Add new `content_type` function that returns a response's lower case media type, without parameters.
+  * Add new `redact` function and `REDACT_KEYS` constant for redacting secrets in logs, including in dicts, other mappings, and HTTP headers. Only redacts in prod.
+  * `requests_fn` etc, `urlopen`: redact `REDACT_KEYS` in logged `data`, `json`, and `params` dicts.
 * `webmention`:
   * `discover`: improvements for parsing `Link` headers, including URLs with commas and multiple `rel` values. Match `Content-Type` case-insensitively.
 * Drop `grpcio` dependency.
