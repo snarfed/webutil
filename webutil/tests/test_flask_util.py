@@ -127,6 +127,9 @@ class FlaskUtilTest(unittest.TestCase):
         ('POST', {'Origin': 'http://localhost'}, 200),
         ('POST', {'Origin': 'https://evil.example'}, 403),
         ('POST', {'Origin': 'null'}, 403),
+        # Safari sometimes sends cross-site for same-origin form POSTs
+        ('POST', {'Sec-Fetch-Site': 'cross-site', 'Origin': 'http://localhost'}, 200),
+        ('POST', {'Sec-Fetch-Site': 'cross-site', 'Origin': 'https://evil.example'}, 403),
     ):
       with self.subTest(method=method, headers=headers):
         resp = self.client.open('/', method=method, headers=headers)

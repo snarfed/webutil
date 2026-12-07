@@ -406,10 +406,11 @@ def block_cross_origin(exempt_paths=(), report_only=False):
   """Returns a Flask ``before_request`` handler that blocks cross-origin requests.
 
   CSRF protection based on browsers' Fetch Metadata headers instead of tokens.
-  Rejects unsafe (non-GET/HEAD/OPTIONS) requests whose ``Sec-Fetch-Site`` is
-  anything other than ``same-origin`` or ``none``, including ``same-site``. If
-  there's no ``Sec-Fetch-Site``, falls back to checking that ``Origin`` matches
-  ``Host``. Allows requests with neither header, since they're not from browsers.
+  Allows unsafe (non-GET/HEAD/OPTIONS) requests whose ``Origin`` matches
+  ``Host``. Otherwise, rejects them if ``Sec-Fetch-Site`` is
+  anything other than ``same-origin`` or ``none``, including ``same-site``, or
+  if there's no ``Sec-Fetch-Site`` and ``Origin`` doesn't match. Allows requests
+  with neither header, since they're not from browsers.
   Blocked requests are aborted with HTTP 403. Install with::
 
       app.before_request(block_cross_origin(exempt_paths=[...]))
@@ -435,10 +436,12 @@ def block_cross_origin(exempt_paths=(), report_only=False):
 
     site = request.headers.get('Sec-Fetch-Site')
     origin = request.headers.get('Origin')
-    if site:
+    if origin and urllib.parse.urlparse(origin).netloc == request.host:
+      return
+    elif site:
       if site in ('same-origin', 'none'):
         return
-    elif not origin or urllib.parse.urlparse(origin).netloc == request.host:
+    elif not origin:
       return
 
     msg = f'cross-origin {request.method} {request.path} , Sec-Fetch-Site {site} Origin {origin}'
