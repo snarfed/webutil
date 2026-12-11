@@ -2355,14 +2355,30 @@ class RequestsTest(testutil.TestCase):
     self.assertEqual(1, len(adapter.poolmanager.pools))
 
   @patch.multiple('webutil.util', DEBUG=False, TESTING=False, LOCAL_SERVER=False)
-  @patch('socket.getaddrinfo', return_value=[
-      (socket.AF_INET, socket.SOCK_STREAM, 0, '', ('10.0.0.1', 443)),
-  ])
-  def test_websocket_connect_ssrf_blocked(self, _):
-    util.check_ssrf.cache_clear()
+  @patch('socket.create_connection')
+  def test_websocket_connect_ssrf_blocked(self, mock_create_connection):
+    sock = mock_create_connection.return_value
+    sock.getpeername.return_value = ('10.0.0.1', 80)
+
     with self.assertRaises(InvalidIPAddress):
-      with util.websocket_connect('wss://evil.example.com/'):
+      with util.websocket_connect('ws://evil.example.com/'):
         pass
+
+    sock.sendall.assert_not_called()
+    sock.close.assert_called_once()
+
+  @patch.multiple('webutil.util', DEBUG=False, TESTING=False, LOCAL_SERVER=False)
+  @patch('socket.create_connection')
+  @patch('websockets.sync.client.ClientConnection')
+  def test_websocket_connect_ssrf_allowed(self, mock_connection,
+                                          mock_create_connection):
+    sock = mock_create_connection.return_value
+    sock.getpeername.return_value = ('93.184.216.34', 80)
+
+    with util.websocket_connect('ws://relay.example.com/') as ws:
+      self.assertEqual(mock_connection.return_value.__enter__.return_value, ws)
+
+    self.assertEqual(sock, mock_connection.call_args.args[0])
 
 
 class GrpcLoggingInterceptorTest(testutil.TestCase):

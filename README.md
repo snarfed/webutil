@@ -46,6 +46,7 @@ _Non-breaking changes:_
   * Add new `content_type` function that returns a response's lower case media type, without parameters.
   * Add new `redact` function and `REDACT_KEYS` constant for redacting secrets in logs, including in dicts, other mappings, and HTTP headers. Only redacts in prod.
   * `requests_fn` etc, `urlopen`: redact `REDACT_KEYS` in logged `data`, `json`, and `params` dicts.
+  * `websocket_connect`: check the IP address that the connection actually connected to, instead of resolving the hostname separately beforehand, to prevent DNS rebinding.
 * `webmention`:
   * `discover`: improvements for parsing `Link` headers, including URLs with commas and multiple `rel` values. Match `Content-Type` case-insensitively.
 * Drop `grpcio` dependency.

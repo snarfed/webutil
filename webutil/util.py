@@ -1882,6 +1882,19 @@ def urlopen(url_or_req, *args, **kwargs):
   """Wraps :func:`urllib.request.urlopen` and logs the HTTP method and URL.
 
   Use :func:`set_user_agent` to change the ``User-Agent`` header to be sent.
+
+  Warning: this function's SSRF protection is incomplete! Don't use it for
+  untrusted URLs. Use :func:`requests_get` etc instead. Specifically:
+
+  * Only the initial URL's hostname is checked. ``urllib`` follows redirects
+    without checking them, so a redirect to a private IP isn't blocked.
+  * :func:`check_ssrf` resolves the hostname separately, then ``urllib``
+    resolves it again to connect, so DNS rebinding can change the IP between
+    the check and the connection.
+  * :func:`check_ssrf` caches its result per hostname forever, so a hostname
+    that passes once is never checked again, even if its DNS changes.
+
+  https://github.com/snarfed/webutil/issues/11
   """
   data = kwargs.get('data')
   if isinstance(data, str):
@@ -1915,8 +1928,21 @@ def websocket_connect(uri, **kwargs):
 
   https://github.com/snarfed/webutil/issues/11
   https://github.com/snarfed/bridgy-fed/issues/2140
+  https://github.com/python-websockets/websockets/issues/1793
+
+  Raises:
+    InvalidIPAddress, socket.gaierror: if uri's hostname resolves to a private IP
   """
-  check_ssrf(urlparse(uri).hostname)
+  if not (DEBUG or TESTING or LOCAL_SERVER):
+    # check the IP we actually connect to, instead of the hostname beforehand,
+    # to prevent DNS rebinding attacks
+    def create_connection(sock, *args, **kwargs):
+      ip, port = sock.getpeername()[:2]
+      get_ip_address(ip, port, allow_loopback=False)  # raises InvalidIPAddress
+      return websockets.sync.client.ClientConnection(sock, *args, **kwargs)
+
+    assert 'create_connection' not in kwargs
+    kwargs['create_connection'] = create_connection
 
   with websockets.sync.client.connect(uri, **kwargs) as ws:
     yield ws
