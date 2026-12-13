@@ -42,8 +42,7 @@ MODERN_HEADERS = {
   'Access-Control-Expose-Headers': 'DPoP-Nonce, Link',
   # https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Opener-Policy
   'Cross-Origin-Opener-Policy': 'same-origin',
-  # see https://content-security-policy.com/ . report-only for now. browsers
-  # ignore frame-ancestors in report-only; X-Frame-Options below covers it.
+  # see https://content-security-policy.com/ . X-Frame-Options covers framing
   'Content-Security-Policy':
     "script-src 'self'; object-src 'none'; base-uri 'none'; report-to csp",
   # 'Reporting-Endpoints': f'csp="{CSP_REPORT_PATH}"',
