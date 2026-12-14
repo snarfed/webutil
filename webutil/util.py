@@ -173,6 +173,9 @@ Raised from 1MB to 2MB on 2023-07-07.
 """
 HTTP_RESPONSE_TOO_BIG_STATUS_CODE = 422  # Unprocessable Entity
 
+SSL_CONTEXT = ssl.create_default_context(cafile=requests.utils.DEFAULT_CA_BUNDLE_PATH)
+"""Shared SSL context for outbound HTTPS requests. Optimization to avoid re-parsing certifi CA bundle. See :class:`SharedSSLContextAdapter`."""
+
 HTTP_CACHE = 'webutil.http_cache'
 """WSGI environ key that :func:`requests_fn`'s request-local response cache is
 stored under. Dies with the request, so it never needs to be cleared, but tests
@@ -1958,6 +1961,31 @@ class NoCookieJar(requests.cookies.RequestsCookieJar):
     pass
 
 
+class SharedSSLContextAdapter(IPFilterAdapter):
+  """Loads the CA bundle once, into :data:`SSL_CONTEXT`, instead of per connection.
+
+  By default, requests passes the CA bundle path to urllib3, which re-parses it on
+  every new TLS connection. That can add it up to nontrivial CA in workloads
+  that open lots of connections, eg Bridgy Fed.
+
+  Only used when ``verify`` is True, since urllib3 sets the context's
+  ``verify_mode`` per connection, and we don't want ``verify=False`` requests to
+  modify the context that other requests are using.
+  """
+  def build_connection_pool_key_attributes(self, request, verify, cert=None):
+    host_params, pool_kwargs = super().build_connection_pool_key_attributes(
+      request, verify, cert)
+    if verify is True and self._is_https_proto:
+      pool_kwargs['ssl_context'] = SSL_CONTEXT
+    return host_params, pool_kwargs
+
+  def cert_verify(self, conn, url, verify, cert):
+    super().cert_verify(conn, url, verify, cert)
+    if verify is True and self._is_https_proto:
+      # unset so that urllib3 doesn't reload the bundle into the shared context
+      conn.ca_certs = None
+
+
 def make_session():
   """Returns a new :class:`requests.Session` for outbound HTTP requests.
 
@@ -1982,7 +2010,7 @@ def make_session():
     # 10 hosts, too few for fanning out to many fediverse servers.
     # https://github.com/snarfed/bridgy-fed/issues/2488
     for prefix, is_https in ('https://', True), ('http://', False):
-      adapter = IPFilterAdapter(is_https_proto=is_https)
+      adapter = SharedSSLContextAdapter(is_https_proto=is_https)
       adapter.init_poolmanager(500, 20)
       sess.mount(prefix, adapter)
 

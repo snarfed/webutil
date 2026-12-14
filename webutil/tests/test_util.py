@@ -2355,6 +2355,29 @@ class RequestsTest(testutil.TestCase):
     self.assertEqual(1, len(adapter.poolmanager.pools))
 
   @patch.multiple('webutil.util', DEBUG=False, TESTING=False, LOCAL_SERVER=False)
+  @patch('urllib3.connectionpool.HTTPConnectionPool.urlopen')
+  @patch('socket.getaddrinfo', return_value=[
+      (socket.AF_INET, socket.SOCK_STREAM, 0, '', ('93.184.216.34', 443)),
+  ])
+  def test_make_session_shared_ssl_context(self, _, mock_urlopen):
+    util.ip_address_cache.clear()
+    mock_urlopen.side_effect = lambda *args, **kwargs: urllib3.HTTPResponse(
+        body=io.BytesIO(b''), headers={}, status=200, reason='OK',
+        preload_content=False, decode_content=False)
+
+    session = util.make_session()
+    adapter = session.get_adapter('https://example.com/')
+
+    util.requests_get('https://example.com/', session=session)
+    # verify=False gets its own context, since urllib3 modifies it per connection
+    util.requests_get('https://example.com/', session=session, verify=False)
+
+    pools = adapter.poolmanager.pools
+    conns = [pools[key]._new_conn() for key in pools.keys()]
+    self.assertCountEqual([util.SSL_CONTEXT, None], [c.ssl_context for c in conns])
+    self.assertEqual([None, None], [c.ca_certs for c in conns])
+
+  @patch.multiple('webutil.util', DEBUG=False, TESTING=False, LOCAL_SERVER=False)
   @patch('socket.create_connection')
   def test_websocket_connect_ssrf_blocked(self, mock_create_connection):
     sock = mock_create_connection.return_value
