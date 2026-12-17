@@ -19,6 +19,7 @@ from flask import (
 )
 from flask.views import View
 from google.cloud import ndb
+from markupsafe import Markup
 import requests
 import werkzeug.exceptions
 from werkzeug.exceptions import BadRequestKeyError, HTTPException
@@ -328,10 +329,11 @@ def flash(msg, escape=True, **kwargs):
   """Wrapper for :func:`flask.flash`` that also logs the message.
 
   Args:
-    msg (str)
-    escape (bool): whether to HTML-escape ``msg``
+    msg (str or markupsafe.Markup)
+    escape (bool): whether to HTML-escape ``msg``. Ignored if ``msg`` is
+      :class:`markupsafe.Markup`, which is already safe.
   """
-  if escape:
+  if escape and not isinstance(msg, Markup):
     msg = html.escape(msg, quote=False)
   flask.flash(msg, **kwargs)
   logger.info(f'Flashed message: {msg}')

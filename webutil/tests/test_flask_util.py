@@ -13,6 +13,7 @@ from flask import (
 )
 from flask.views import View
 from flask_caching import Cache
+from markupsafe import Markup
 from werkzeug.exceptions import BadRequest, HTTPException, NotFound
 
 from .. import flask_util
@@ -501,7 +502,9 @@ INFO:webutil.flask_util:CSP report: [
       flask_util.flash('foo')
       flask_util.flash('b<a>r')
       flask_util.flash('b<a>z', escape=False)
-      self.assertEqual(['foo', 'b&lt;a&gt;r', 'b<a>z'], get_flashed_messages())
+      flask_util.flash(Markup('<b>{}</b>').format('<i>'))
+      self.assertEqual(['foo', 'b&lt;a&gt;r', 'b<a>z', '<b>&lt;i&gt;</b>'],
+                       get_flashed_messages())
 
   def test_handle_exception_http_exception(self):
     with self.app.test_request_context('/'):
