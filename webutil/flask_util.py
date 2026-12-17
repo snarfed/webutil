@@ -19,7 +19,7 @@ from flask import (
 )
 from flask.views import View
 from google.cloud import ndb
-from markupsafe import Markup
+from markupsafe import escape
 import requests
 import werkzeug.exceptions
 from werkzeug.exceptions import BadRequestKeyError, HTTPException
@@ -325,16 +325,17 @@ def error(msg, status=400, exc_info=False, **kwargs):
     raise HTTPException(response=Response(response=msg, status=status), **kwargs)
 
 
-def flash(msg, escape=True, **kwargs):
+def flash(msg, **kwargs):
   """Wrapper for :func:`flask.flash`` that also logs the message.
 
+  Flashed messages are always :class:`markupsafe.Markup`, so templates can
+  render them without ``|safe``.
+
   Args:
-    msg (str or markupsafe.Markup)
-    escape (bool): whether to HTML-escape ``msg``. Ignored if ``msg`` is
-      :class:`markupsafe.Markup`, which is already safe.
+    msg (str or markupsafe.Markup): HTML-escaped unless it's already
+      :class:`markupsafe.Markup`
   """
-  if escape and not isinstance(msg, Markup):
-    msg = html.escape(msg, quote=False)
+  msg = escape(msg)
   flask.flash(msg, **kwargs)
   logger.info(f'Flashed message: {msg}')
 

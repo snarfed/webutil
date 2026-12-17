@@ -501,10 +501,11 @@ INFO:webutil.flask_util:CSP report: [
     with self.app.test_request_context('/'):
       flask_util.flash('foo')
       flask_util.flash('b<a>r')
-      flask_util.flash('b<a>z', escape=False)
       flask_util.flash(Markup('<b>{}</b>').format('<i>'))
-      self.assertEqual(['foo', 'b&lt;a&gt;r', 'b<a>z', '<b>&lt;i&gt;</b>'],
-                       get_flashed_messages())
+      msgs = get_flashed_messages()
+      self.assertEqual(['foo', 'b&lt;a&gt;r', '<b>&lt;i&gt;</b>'], msgs)
+      for msg in msgs:
+        self.assertIsInstance(msg, Markup)
 
   def test_handle_exception_http_exception(self):
     with self.app.test_request_context('/'):

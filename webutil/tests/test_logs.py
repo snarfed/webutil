@@ -6,6 +6,7 @@ from unittest import mock
 
 from flask import Flask
 from google.cloud import ndb
+from markupsafe import Markup
 
 from .. import appengine_config, logs
 from ..testutil import NOW
@@ -31,11 +32,12 @@ class LogsTest(unittest.TestCase):
     when = datetime(1970, 1, 3)
     expected = r'<time class="foo" datetime="1970-01-03T00:00:00\+00:00" title="Sat Jan  3 00:00:00 1970 UTC">\d+ years ago</time>'
     actual = logs.maybe_link(when, KEY, time_class='foo')
+    self.assertIsInstance(actual, Markup)
     self.assertRegex(actual, expected)
 
     with mock.patch.object(logs, 'MAX_LOG_AGE', timedelta(days=99999)):
       self.assertEqual(
-        f'<a class="bar" href="/log?start_time=172800&key={KEY_STR}">{actual}</a>',
+        Markup(f'<a class="bar" href="/log?start_time=172800&amp;key={KEY_STR}">{actual}</a>'),
         logs.maybe_link(when, KEY, time_class='foo', link_class='bar'))
 
   @mock.patch.object(logs, 'MAX_LOG_AGE', timedelta(days=99999))

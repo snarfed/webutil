@@ -14,6 +14,7 @@ from flask import request
 from google.api_core.exceptions import InvalidArgument
 from google.cloud import ndb
 from google.cloud.logging import Client
+from markupsafe import Markup
 
 from .appengine_info import APP_ID
 from . import flask_util, util
@@ -106,7 +107,8 @@ def maybe_link(when, key, time_class='dt-updated', link_class='', **params):
     params (dict, str: str): query params to include in the link URL,
       eg module, path
 
-  Returns: string HTML
+  Returns:
+    markupsafe.Markup:
   """
   # always show time zone. assume naive timestamps are UTC.
   if when.tzinfo is None:
@@ -114,10 +116,13 @@ def maybe_link(when, key, time_class='dt-updated', link_class='', **params):
 
   now = util.now(tz=when.tzinfo)
 
-  time = f'<time class="{time_class}" datetime="{when.isoformat()}" title="{when.ctime()} {when.tzname()}">{util.naturaltime(when, when=now)}</time>'
+  time = Markup('<time class="{time_class}" datetime="{iso}" title="{ctime} {tz}">{natural}</time>').format(
+    time_class=time_class, iso=when.isoformat(), ctime=when.ctime(),
+    tz=when.tzname(), natural=util.naturaltime(when, when=now))
 
   if now > when > now - MAX_LOG_AGE:
-    return f'<a class="{link_class}" href="/{url(when, key, **params)}">{time}</a>'
+    return Markup('<a class="{link_class}" href="/{url}">{time}</a>').format(
+      link_class=link_class, url=url(when, key, **params), time=time)
 
   return time
 

@@ -20,6 +20,7 @@ import urllib.parse, urllib.request
 import googleapiclient.errors
 from flask import Flask, request
 import grpc
+from markupsafe import Markup
 import httplib2
 from oauthlib.oauth2.rfc6749.errors import OAuth2Error, TokenExpiredError
 import prawcore.exceptions
@@ -579,7 +580,8 @@ class UtilTest(testutil.TestCase):
 
   def test_pretty_link(self):
     pl = util.pretty_link
-    self.assertEqual('<a href="http://foo">foo</a>', pl('http://foo'))
+    self.assertEqual(Markup('<a href="http://foo">foo</a>'), pl('http://foo'))
+    self.assertIsInstance(pl('http://foo'), Markup)
     self.assertEqual('<a href="http://foo/">foo</a>', pl('http://foo/'))
     self.assertEqual('<a href="http://foo?bar=baz#biff">foo?bar=baz#biff</a>',
                      pl('http://foo?bar=baz#biff'))
@@ -608,17 +610,21 @@ class UtilTest(testutil.TestCase):
                      pl('http://<a>b'))
     self.assertEqual('<a href="http://%3Ca%3Eb">d&lt;e</a>',
                       pl('http://<a>b', text='d<e'))
-    self.assertEqual('<a href="http://foo/&quot;a">foo/&quot;a</a>',
+    self.assertEqual('<a href="http://foo/&#34;a">foo/&#34;a</a>',
                      pl('http://foo/"a'))
     self.assertEqual('<a href="http://foo?a=b&amp;c=d">foo?a=b&amp;c=d</a>',
                      pl('http://foo?a=b&c=d'))
-    self.assertEqual('<a attr="&quot;&gt;&lt;b&gt;" href="http://foo">foo</a>',
+    self.assertEqual('<a attr="&#34;&gt;&lt;b&gt;" href="http://foo">foo</a>',
                      pl('http://foo', attrs={'attr': '"><b>'}))
 
     self.assertEqual('<a href="http://foo">foo <span class="glyphicon glyphicon-bar"></span></a>',
                      pl('http://foo', glyphicon='bar'))
     self.assertEqual('<a href="http://foo">🌐 foo</a>',
                      pl('http://foo', text_prefix='🌐'))
+    self.assertEqual('<a href="http://foo">&lt;b&gt; foo</a>',
+                     pl('http://foo', text_prefix='<b>'))
+    self.assertEqual('<a href="http://foo"><b>x</b> foo</a>',
+                     pl('http://foo', text_prefix=Markup('<b>x</b>')))
     self.assertEqual('<a href="http://%3Ca%3Eb">&lt;a&gt;b <span class="glyphicon glyphicon-bar"></span></a>',
                      pl('http://<a>b', glyphicon='bar'))
 
@@ -642,7 +648,7 @@ class UtilTest(testutil.TestCase):
     self.assertEqual(expected, pl(str(url)))
 
     self.assertEqual(
-      """<a title="a &lt;b&quot; &#x27;c &amp;d" href="http://foo">a &lt;b&quot; &#x27;c &amp;...</a>""",
+      """<a title="a &lt;b&#34; &#39;c &amp;d" href="http://foo">a &lt;b&#34; &#39;c &amp;...</a>""",
       pl('http://foo', text="""a <b" 'c &d""", max_length=10))
 
     # pass through unicode chars gracefully(ish)
@@ -656,6 +662,7 @@ class UtilTest(testutil.TestCase):
     # non-web schemes aren't linked
     self.assertEqual('javascript:aler...', pl('javascript:alert(1)'))
     self.assertEqual('x&lt;y', pl('javascript:alert(1)', text='x<y'))
+    self.assertIsInstance(pl('javascript:alert(1)', text='x<y'), Markup)
     self.assertEqual('abc', pl('data:text/html,<b>', text='abc'))
 
   @patch.object(util, 'PRETTY_LINK_TITLE_MAX_LEN', new=11)

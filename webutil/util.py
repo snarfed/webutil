@@ -7,7 +7,6 @@ import contextlib
 from datetime import datetime, timedelta, timezone
 import functools
 from email.message import EmailMessage
-import html
 import http.client
 import humanize
 import inspect
@@ -30,6 +29,7 @@ import zlib
 from cachetools import cached, TTLCache
 from domain2idna import domain2idna
 from flask import abort, has_request_context, request
+from markupsafe import escape, Markup
 import requests
 from requests_hardened import Config, HTTPSession, ip_filter
 from requests_hardened.ip_filter import get_ip_address, InvalidIPAddress
@@ -964,7 +964,8 @@ def pretty_link(url, text=None, text_prefix=None, keep_host=True,
   Args:
     url (str)
     text (str): optional
-    text_prefix (str): optional, added to beginning of text
+    text_prefix (str or markupsafe.Markup): optional, added to beginning of
+      text. HTML-escaped unless it's :class:`markupsafe.Markup`
     keep_host (bool): if False, remove the host from the link text
     glyphicon (str): glyphicon to render after the link text, if provided.
       Details: http://glyphicons.com/
@@ -973,8 +974,8 @@ def pretty_link(url, text=None, text_prefix=None, keep_host=True,
     max_length (int): max link text length in characters. ellipsized beyond this.
 
   Returns:
-    str: HTML snippet with ``<a>`` tag, or just the link text if ``url``
-    isn't ``http`` or ``https``
+    markupsafe.Markup: HTML snippet with ``<a>`` tag, or just the link text if
+    ``url`` isn't ``http`` or ``https``
   """
   title = None
   if text:
@@ -1003,29 +1004,28 @@ def pretty_link(url, text=None, text_prefix=None, keep_host=True,
   full_text = text
   if max_length and len(text) > max_length:
     text = text[:max_length] + '...'
-    title = html.escape(full_text, quote=True)
+    title = full_text
     if len(title) > PRETTY_LINK_TITLE_MAX_LEN:
       title = title[:PRETTY_LINK_TITLE_MAX_LEN] + '...'
 
-  escaped_text = html.escape(text)
+  link_text = escape(text)
   if text_prefix:
-    escaped_text = f'{text_prefix} {escaped_text}'
+    link_text = Markup('{prefix} {text}').format(prefix=text_prefix, text=link_text)
   if glyphicon is not None:
-    escaped_text += f' <span class="glyphicon glyphicon-{glyphicon}"></span>'
+    link_text += Markup(' <span class="glyphicon glyphicon-{}"></span>').format(glyphicon)
 
   if not is_web(url):
-    return escaped_text
+    return link_text
 
-  attr_str = (''.join(f'{attr}="{html.escape(val)}" ' for attr, val in list(attrs.items()))
-              if attrs else '')
-  target = 'target="_blank" ' if new_tab else ''
-  return ('<a %s%s%shref="%s">%s</a>' %
-          (f'title="{title}" ' if title else '',
-           attr_str, target,
-           # not using urllib.parse.quote because it quotes a ton of chars we
-           # want to pass through, including most unicode chars
-           html.escape(url.replace('<', '%3C').replace('>', '%3E')),
-           escaped_text))
+  return Markup('<a {title}{attrs}{target}href="{href}">{text}</a>').format(
+    title=Markup('title="{}" ').format(title) if title else '',
+    attrs=Markup('').join(Markup('{attr}="{val}" ').format(attr=attr, val=val)
+                          for attr, val in (attrs or {}).items()),
+    target=Markup('target="_blank" ') if new_tab else '',
+    # not using urllib.parse.quote because it quotes a ton of chars we
+    # want to pass through, including most unicode chars
+    href=url.replace('<', '%3C').replace('>', '%3E'),
+    text=link_text)
 
 
 TIMEZONE_OFFSET_RE = re.compile(r'[+-]\d{2}:?\d{2}$')

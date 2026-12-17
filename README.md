@@ -27,7 +27,12 @@ Changelog
 
 _Breaking changes:_
 
+* `logs`:
+  * `maybe_link`: return `markupsafe.Markup` instead of `str`.
+* `util`:
+  * `pretty_link`: return `markupsafe.Markup` instead of `str`.
 * `flask_util`:
+  * `flash`: remove the `escape` kwarg. Messages are now always `markupsafe.Markup`: plain strings are escaped with `markupsafe.escape`, `Markup` is passed through as is. Templates can render flashed messages without `|safe`.
   * `canonicalize_domain`, `canonicalize_request_domain`: swap argument order to `(to_domain, from_domains=None)`. `from_domains=None` redirects all domains except `localhost` and `127.0.0.1`, on any port.
   * `XrdOrJrd`: use real content negotiation, with quality values, via Werkzeug's `MIMEAccept.best_match`. When a request accepts JRD and XRD equally, return the handler's `DEFAULT_TYPE`, not whichever comes first in `Accept`. Other types, eg `application/activity+json`, no longer match JRD.
 
@@ -37,7 +42,6 @@ _Non-breaking changes:_
   * On Cloud Run, include the project id in log entries' trace ids so that Cloud Logging links them to their requests and traces.
 * `flask_util`:
   * Add new `block_cross_origin` `before_request` handler for CSRF protection based on Fetch Metadata headers, with `exempt_paths` and a `report_only` mode.
-  * `flash`: don't escape `markupsafe.Markup` messages, since they're already safe.
 * `util`:
   * `requests_fn` etc: with `gateway=True`, attach the underlying `requests.Response` to raised `BadGateway`s as `requests_response`.
   * `requests_fn` etc: with `gateway=True`, when the punycode retry for an invalid IDNA 2008 domain also fails, raise `BadRequest` (HTTP 400) instead of the raw `InvalidURL`.
