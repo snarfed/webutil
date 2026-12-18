@@ -20,7 +20,7 @@ import urllib.parse, urllib.request
 import googleapiclient.errors
 from flask import Flask, request
 import grpc
-from markupsafe import Markup
+from markupsafe import escape, Markup
 import httplib2
 from oauthlib.oauth2.rfc6749.errors import OAuth2Error, TokenExpiredError
 import prawcore.exceptions
@@ -517,18 +517,15 @@ class UtilTest(testutil.TestCase):
         '',
         'x.c',
         'asdf qwert',
-        'X <a class="x" href="http://foo.com" >xyz</a> Y',
-        '<a href="http://foo.com"  class="x">xyz</a> Y',
-        "X <a href='http://foo.com' />",
-        'asdf <a href="http://foo.com">foo</a> qwert ',
-        'http://a<b>.com',
-        '<a href="http://www.example.com/?feature_embedded">',
         # should ignore email addresses, handles
         'hi@gmail.com',
         'hi＠gmail.com',
         '@foo.com',
     ):
-      self.assertEqual(unchanged, util.linkify(unchanged))
+      with self.subTest(input=unchanged):
+        got = util.linkify(unchanged)
+        self.assertIsInstance(got, Markup)
+        self.assertEqual(unchanged, got)
 
     for expected, input in (
         ('<a href="http://foo.com">http://foo.com</a>', 'http://foo.com'),
@@ -538,30 +535,25 @@ class UtilTest(testutil.TestCase):
         ('<a href="http://x.computer">x.computer</a>', 'x.computer'),
         ('<a href="http://www.foo:80">www.foo:80</a>', 'www.foo:80'),
         ('<a href="http://www.foo:80/x">www.foo:80/x</a>', 'www.foo:80/x'),
-        ('asdf <a href="http://foo.com">http://foo.com</a> qwert <a class="x" href="http://foo.com" >xyz</a>',
-         'asdf http://foo.com qwert <a class="x" href="http://foo.com" >xyz</a>'),
         ('asdf <a href="http://t.co/asdf">http://t.co/asdf</a> qwert',
          'asdf http://t.co/asdf qwert'),
-        ('<a href="http://foo.co/?bar&baz">http://foo.co/?bar&baz</a>',
+        ('<a href="http://foo.co/?bar&amp;baz">http://foo.co/?bar&amp;baz</a>',
          'http://foo.co/?bar&baz'),
         ('<a href="http://www.foo.com">www.foo.com</a>', 'www.foo.com'),
         ('a <a href="http://www.foo.com">www.foo.com</a> b', 'a www.foo.com b'),
-        ('asdf <a href="http://foo.com">foo</a> qwert '
-         '<a href="http://www.bar.com">www.bar.com</a>',
-         'asdf <a href="http://foo.com">foo</a> qwert www.bar.com'),
         # https://github.com/snarfed/bridgy/issues/325#issuecomment-67923098
-        ('<a href="https://github.com/pfefferle/wordpress-indieweb-press-this">https://github.com/pfefferle/wordpress-indieweb-press-this</a> >',
+        ('<a href="https://github.com/pfefferle/wordpress-indieweb-press-this">https://github.com/pfefferle/wordpress-indieweb-press-this</a> &gt;',
          'https://github.com/pfefferle/wordpress-indieweb-press-this >'),
         ('interesting how twitter auto-links it <a href="http://example.com/a_link_(with_parens)">http://example.com/a_link_(with_parens)</a> vs. (<a href="http://example.com/a_link_without">http://example.com/a_link_without</a>)',
          'interesting how twitter auto-links it http://example.com/a_link_(with_parens) vs. (http://example.com/a_link_without)'),
         ('links separated by punctuation <a href="http://foo.com">http://foo.com</a>, <a href="http://bar.com/">http://bar.com/</a>; <a href="http://baz.com/?s=query">http://baz.com/?s=query</a>; did it work?',
          'links separated by punctuation http://foo.com, http://bar.com/; http://baz.com/?s=query; did it work?'),
-        ('"<a href="http://foo.com">http://foo.com</a>",', '"http://foo.com",'),
+        ('&#34;<a href="http://foo.com">http://foo.com</a>&#34;,', '"http://foo.com",'),
         # multiple trailing punctuation chars
         ('<a href="http://foo.com">http://foo.com</a>... x', 'http://foo.com... x'),
         ('x <a href="http://example.com/a">http://example.com/a</a>).. y',
          'x http://example.com/a).. y'),
-        ('\'<a href="http://foo.com">http://foo.com</a>\',', "'http://foo.com',"),
+        ('&#39;<a href="http://foo.com">http://foo.com</a>&#39;,', "'http://foo.com',"),
         ('<a href="http://aÇb.com">http://aÇb.com</a>', 'http://aÇb.com'),
         ('<a href="http://a☕⊙b.com">http://a☕⊙b.com</a>', 'http://a☕⊙b.com'),
         ('<a href="http://a☕⊙b.com">a☕⊙b.com</a>', 'a☕⊙b.com'),
@@ -670,6 +662,25 @@ class UtilTest(testutil.TestCase):
     self.assertEqual('<a title="foo bar baz..." href="http://a.com">foo bar...</a>',
                      util.pretty_link('http://a.com', text='foo bar baz biff',
                                       max_length=7))
+
+  def test_linkify_escapes_html(self):
+    for input, expected in (
+        ('x <b> y', 'x &lt;b&gt; y'),
+        ('http://a<b>.com', 'http://a&lt;b&gt;.com'),
+        ('<http://a.com/>', '&lt;<a href="http://a.com/">http://a.com/</a>&gt;'),
+        ('x <a href="http://a.com/">y</a>',
+         'x &lt;a href=&#34;<a href="http://a.com/">http://a.com/</a>&#34;&gt;y&lt;/a&gt;'),
+    ):
+      with self.subTest(input=input):
+        self.assertEqual(expected, util.linkify(input))
+
+    self.assertEqual(
+      'bad <a href="http://a.com/?x=1&amp;y=2">a.com/?x=1&amp;y=2</a>',
+      util.linkify('bad http://a.com/?x=1&y=2', pretty=True))
+
+  def test_linkify_markup_input(self):
+    with self.assertRaises(AssertionError):
+      util.linkify(Markup('<b>x</b>'))
 
   def test_linkify_pretty(self):
     def lp(val):

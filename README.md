@@ -31,6 +31,7 @@ _Breaking changes:_
   * `maybe_link`: return `markupsafe.Markup` instead of `str`.
 * `util`:
   * `pretty_link`: return `markupsafe.Markup` instead of `str`.
+  * `linkify`: only accept plain text, not HTML. HTML-escape the non-link text, and return `markupsafe.Markup` instead of `str`. HTML links in the input are no longer skipped.
 * `flask_util`:
   * `flash`: remove the `escape` kwarg. Messages are now always `markupsafe.Markup`: plain strings are escaped with `markupsafe.escape`, `Markup` is passed through as is. Templates can render flashed messages without `|safe`.
   * `canonicalize_domain`, `canonicalize_request_domain`: swap argument order to `(to_domain, from_domains=None)`. `from_domains=None` redirects all domains except `localhost` and `127.0.0.1`, on any port.

@@ -4,7 +4,6 @@ StackDriver Logging API: https://cloud.google.com/logging/docs/apis
 """
 import calendar
 from datetime import datetime, timedelta, timezone
-import html
 import logging
 import re
 import time
@@ -246,9 +245,8 @@ def log(module=None, path=None):
       else:
         msg = str(msg)
 
-      msg = linkify_datastore_keys(util.linkify(html.escape(
-        msg if msg.startswith('Created by this poll:') else sanitize(msg),
-        quote=False)))
+      msg = linkify_datastore_keys(util.linkify(
+        msg if msg.startswith('Created by this poll:') else sanitize(msg)))
       resp += '%s %s %s<br />' % (
         log.severity[0], log.timestamp, msg.replace('\n', '<br />'))
 

@@ -911,40 +911,38 @@ def tokenize_links(text, skip_bare_cc_tlds=False, skip_html_links=True,
 
 
 def linkify(text, pretty=False, skip_bare_cc_tlds=False, **kwargs):
-  """Adds HTML links to URLs in the given plain text.
+  """Converts plain text to HTML with links for URLs.
 
-  For example: ``linkify('Hello http://tornadoweb.org!')`` would return
-  ``Hello <a href="http://tornadoweb.org">http://tornadoweb.org</a>!``
-
-  Ignores URLs that are inside HTML links, ie anchor tags that look like
-  ``<a href="...">``.
+  For example: ``linkify('Hello <b> http://tornadoweb.org!')`` would return
+  ``Hello &lt;b&gt; <a href="http://tornadoweb.org">http://tornadoweb.org</a>!``
 
   Args:
-    text (str): input
+    text (str): plain text, not HTML. The non-link parts are HTML-escaped.
     pretty (bool): if True, uses :func:`pretty_link()` for link text
     skip_bare_cc_tlds (bool): whether to skip links of the form
       ``[domain].[2-letter TLD]`` with no schema and no path
 
   Returns:
-    str: linkified input
+    markupsafe.Markup: HTML
   """
+  assert not isinstance(text, Markup), 'linkify takes plain text, not HTML'
 
-  links, splits = tokenize_links(text, skip_bare_cc_tlds)
+  links, splits = tokenize_links(text, skip_bare_cc_tlds, skip_html_links=False)
+
   result = []
-
-  for ii in range(len(links)):
-    result.append(splits[ii])
-
-    url = href = links[ii]
+  for split, url in zip(splits, links):
+    href = url
     if not href.startswith('http://') and not href.startswith('https://'):
       href = 'http://' + href
 
     if pretty:
-      result.append(pretty_link(href, **kwargs))
+      link = pretty_link(href, **kwargs)
     else:
-      result.append(f'<a href="{href}">{url}</a>')
-  result.append(splits[-1])
-  return ''.join(result)
+      link = Markup('<a href="{href}">{url}</a>').format(href=href, url=url)
+    result += [escape(split), link]
+
+  result.append(escape(splits[-1]))
+  return Markup('').join(result)
 
 
 def pretty_link(url, text=None, text_prefix=None, keep_host=True,
