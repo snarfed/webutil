@@ -490,7 +490,10 @@ def cached(cache, timeout, headers=(), extra_key=None, status_codes=range(200, 5
             resp.status_code in status_codes)
 
   def unless():
-    # check session first, always, so that Flask adds Vary: Cookie to the response
+    # make Flask add Vary: Cookie to the response. only needed until we require Flask
+    # 3.1.3, which does this whenever we use session at all. earlier versions don't
+    # when we only check whether it's empty, like below.
+    session.accessed = True
     return bool(session or request.cookies or
                 request.args.get('cache', '').lower() == 'false')
 
