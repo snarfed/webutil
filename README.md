@@ -33,6 +33,7 @@ _Breaking changes:_
   * `pretty_link`: return `markupsafe.Markup` instead of `str`.
   * `linkify`: only accept plain text, not HTML. HTML-escape the non-link text, and return `markupsafe.Markup` instead of `str`. HTML links in the input are no longer skipped.
 * `flask_util`:
+  * `cached`: replace the `http_5xx` kwarg with `status_codes`, a collection of all HTTP status codes to cache. Defaults to `range(200, 500)`.
   * `flash`: remove the `escape` kwarg. Messages are now always `markupsafe.Markup`: plain strings are escaped with `markupsafe.escape`, `Markup` is passed through as is. Templates can render flashed messages without `|safe`.
   * `canonicalize_domain`, `canonicalize_request_domain`: swap argument order to `(to_domain, from_domains=None)`. `from_domains=None` redirects all domains except `localhost` and `127.0.0.1`, on any port.
   * `XrdOrJrd`: use real content negotiation, with quality values, via Werkzeug's `MIMEAccept.best_match`. When a request accepts JRD and XRD equally, return the handler's `DEFAULT_TYPE`, not whichever comes first in `Accept`. Other types, eg `application/activity+json`, no longer match JRD.
@@ -42,6 +43,10 @@ _Non-breaking changes:_
 * `appengine_config`:
   * On Cloud Run, include the project id in log entries' trace ids so that Cloud Logging links them to their requests and traces.
 * `flask_util`:
+  * `cached`:
+    * Support evicting responses with flask-caching 2.5's `Cache.delete_cached`.
+    * Skip the cache for requests with a session, and add `Vary: Cookie` to responses.
+    * Hash cache keys so that they fit in memcached.
   * Add new `block_cross_origin` `before_request` handler for CSRF protection based on Fetch Metadata headers, with `exempt_paths` and a `report_only` mode.
 * `util`:
   * `requests_fn` etc: with `gateway=True`, attach the underlying `requests.Response` to raised `BadGateway`s as `requests_response`.

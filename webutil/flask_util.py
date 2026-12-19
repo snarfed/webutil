@@ -1,5 +1,6 @@
 """Utilities for Flask. View classes, decorators, URL route converters, etc."""
 import functools
+import hashlib
 import html
 from ipaddress import ip_address, ip_network
 import logging
@@ -16,6 +17,7 @@ from flask import (
   render_template,
   request,
   Response,
+  session,
 )
 from flask.views import View
 from google.cloud import ndb
@@ -457,18 +459,25 @@ def block_cross_origin(exempt_paths=(), report_only=False):
   return handler
 
 
-def cached(cache, timeout, headers=(), http_5xx=False):
-  """Thin flask-cache wrapper that supports timedelta and cache query param.
+def cached(cache, timeout, headers=(), status_codes=range(200, 500)):
+  """Thin flask-caching wrapper with defaults for HTTP responses.
 
-  If the ``cache`` URL query parameter is ``false``, skips the cache. Also, does
-  not store the response in the cache if it's an HTTP 5xx or if there are any
-  flashed messages.
+  Skips the cache if the ``cache`` URL query parameter is ``false`` or if the
+  request has a session or any cookies. Also, does not store the response in the
+  cache if its status code isn't in ``status_codes`` or if there are any flashed
+  messages.
+
+  To evict a response, use :meth:`flask_caching.Cache.delete_cached` with the
+  ``path`` kwarg, and ``query_args`` if the URL has query parameters. It evicts the
+  ``GET`` response for the current request's scheme and host. Requires flask-caching
+  2.5 or later. Not supported with ``headers``.
 
   Args:
     cache (:class:`flask_caching.Cache`)
     timeout (:class:`datetime.timedelta`)
     headers: sequence of str, optional headers to include in the cache key
-    http_5xx (bool): optional, whether to cache HTTP 5xx (server error) responses
+    status_codes (collection of int): optional, HTTP status codes to cache,
+      including 2xx and 3xx. Defaults to everything except 5xx.
   """
   # TODO: make new thread-safe Cache subclass
   # for eg https://console.cloud.google.com/errors/detail/CKL6udCe3IuR9QE;time=P30D?project=brid-gy
@@ -476,11 +485,12 @@ def cached(cache, timeout, headers=(), http_5xx=False):
     """Return False if the response shouldn't be cached."""
     resp = make_response(resp)
     return (not get_flashed_messages() and 'Set-Cookie' not in resp.headers and
-            (http_5xx or resp.status_code // 100 != 5))
+            resp.status_code in status_codes)
 
   def unless():
-    return bool(request.args.get('cache', '').lower() == 'false' or
-                request.cookies)
+    # check session first, always, so that Flask adds Vary: Cookie to the response
+    return bool(session or request.cookies or
+                request.args.get('cache', '').lower() == 'false')
 
   def decorator(f):
     # catch werkzeug HTTPExceptions, eg raised by abort(), and return them
@@ -493,26 +503,35 @@ def cached(cache, timeout, headers=(), http_5xx=False):
         return e
 
     decorated = cache.cached(
-      timeout.total_seconds(),
+      int(timeout.total_seconds()),
       query_string=True,
       response_filter=response_filter,
       unless=unless,
     )(httpexception_to_return)
 
-    # include specified headers in cache key:
-    # https://flask-caching.readthedocs.io/en/latest/api.html#flask_caching.Cache.cached
-    orig_cache_key = decorated.make_cache_key
+    orig_make_cache_key = decorated.make_cache_key
+
     def make_cache_key(*args, **kwargs):
+      # flask-caching sets use_request when it's serving the current request
+      if kwargs.get('use_request'):
+        method = request.method
+        path = request.path
+      else:
+        # called by Cache.delete_cached, inside a different request
+        assert not headers, "can't evict views that are cached with headers"
+        method = 'GET'
+        path = kwargs['path']
+        assert path, 'path is required'
+        kwargs['query_args'] = kwargs.get('query_args') or ''
+
       header_vals = '  '.join(request.headers.get(h, '') for h in sorted(headers))
-      # an alternative to including host_url would be to pass
-      # key_prefix=f'view/{request.base_url}' to cache.cached above, but
-      # flask-caching doesn't currently support query_string and key_prefix
-      # together :(
-      # https://github.com/pallets-eco/flask-caching/issues/302
-      k = f'{request.host_url} {orig_cache_key(*args, **kwargs)}  {header_vals}'
-      if request.method != 'GET':
-        k = f'{request.method} {k}'
-      return k
+      query = orig_make_cache_key(*args, **kwargs)
+      key = f'{method} {request.host_url} {path} {query} {header_vals}'
+      # hash so that keys fit in memcached's 250 byte limit and don't have characters
+      # that it or cachelib don't allow
+      hashed = hashlib.sha256(key.encode()).hexdigest()
+      logger.debug(f'cache key for {method} {request.host_url} {path} : {hashed}')
+      return hashed
 
     decorated.make_cache_key = make_cache_key
 

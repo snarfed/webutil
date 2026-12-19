@@ -238,24 +238,33 @@ class FlaskUtilTest(unittest.TestCase):
     resp = client.get('/foo', base_url='http://foo/')
     self.assertEqual(13, calls)
 
-  def test_cached_http_5xx(self):
+  def test_cached_status_codes(self):
     cache = Cache(self.app)
     calls = 0
 
-    @self.app.route('/error')
-    @flask_util.cached(cache, datetime.timedelta(days=1), http_5xx=True)
-    def error():
+    @self.app.route('/<int:code>')
+    @flask_util.cached(cache, datetime.timedelta(days=1), status_codes=(200, 404, 500))
+    def view(code):
       nonlocal calls
       calls += 1
-      return '', 500
+      if code == 404:
+        flask_util.error('asdf', status=404)
+      return '', code
 
-    resp = self.client.get('/error')
-    self.assertEqual(500, resp.status_code)
-    self.assertEqual(1, calls)
-
-    resp = self.client.get('/error')
-    self.assertEqual(500, resp.status_code)
-    self.assertEqual(1, calls)
+    for code, expected_calls in (
+        (200, 1),
+        (302, 2),
+        (400, 2),
+        (404, 1),
+        (500, 1),
+        (502, 2),
+    ):
+      with self.subTest(code=code):
+        calls = 0
+        for _ in range(2):
+          resp = self.client.get(f'/{code}')
+          self.assertEqual(code, resp.status_code)
+        self.assertEqual(expected_calls, calls)
 
   def test_cached_flask_util_error(self):
     cache = Cache(self.app)
@@ -275,6 +284,110 @@ class FlaskUtilTest(unittest.TestCase):
     resp = self.client.get('/error')
     self.assertEqual(400, resp.status_code)
     self.assertEqual(1, calls)
+
+  def test_cached_session(self):
+    cache = Cache(self.app)
+    calls = 0
+
+    @self.app.route('/foo')
+    @flask_util.cached(cache, datetime.timedelta(days=1))
+    def foo():
+      nonlocal calls
+      calls += 1
+      return str(calls)
+
+    # not cached, then cached
+    for _ in range(2):
+      resp = self.client.get('/foo')
+      self.assertEqual('1', resp.get_data(as_text=True))
+      self.assertEqual('Cookie', resp.headers['Vary'])
+
+    with self.client.session_transaction() as sess:
+      sess['x'] = 'y'
+
+    for i in range(2, 4):
+      resp = self.client.get('/foo')
+      self.assertEqual(str(i), resp.get_data(as_text=True))
+      self.assertEqual('Cookie', resp.headers['Vary'])
+
+    with self.client.session_transaction() as sess:
+      sess.clear()
+
+    resp = self.client.get('/foo')
+    self.assertEqual('1', resp.get_data(as_text=True))
+
+  def test_cached_long_path(self):
+    cache = Cache(self.app)
+    calls = 0
+
+    @self.app.route('/<path:_>')
+    @flask_util.cached(cache, datetime.timedelta(days=1))
+    def foo(_):
+      nonlocal calls
+      calls += 1
+      return str(calls)
+
+    prefix = f'/a b!{"☕" * 300}'
+    for _ in range(2):
+      for url, expected in (
+          (f'{prefix}x', '1'),
+          (f'{prefix}y', '2'),
+          (f'{prefix}y?z', '3'),
+      ):
+        resp = self.client.get(url)
+        self.assertEqual(expected, resp.get_data(as_text=True))
+
+    # should be valid memcached keys
+    keys = list(cache.cache._cache)
+    self.assertEqual(3, len(keys))
+    for key in keys:
+      self.assertRegex(key, r'^[a-z0-9_]{1,250}$')
+
+  def test_cached_long_header(self):
+    cache = Cache(self.app)
+
+    @self.app.route('/<path>')
+    @flask_util.cached(cache, datetime.timedelta(days=1), headers=('Accept',))
+    def foo(path):
+      return path + request.headers['Accept'][-1]
+
+    for path in 'foo', 'bar':
+      for suffix in 'x', 'y':
+        resp = self.client.get(f'/{path}', headers={'Accept': 'z' * 300 + suffix})
+        self.assertEqual(path + suffix, resp.get_data(as_text=True))
+
+  @unittest.skipUnless(hasattr(Cache, 'delete_cached'), 'requires flask-caching 2.5')
+  def test_cached_delete_cached(self):
+    cache = Cache(self.app)
+    calls = 0
+
+    @self.app.route('/foo/<id>')
+    @flask_util.cached(cache, datetime.timedelta(days=1))
+    def foo(id):
+      nonlocal calls
+      calls += 1
+      return str(calls)
+
+    @self.app.route('/evict', methods=['POST'])
+    def evict():
+      return str(cache.delete_cached(foo, path='/foo/a'))
+
+    for path, expected in (
+        ('/foo/a', '1'),
+        ('/foo/a?x=y', '2'),
+        ('/foo/b', '3'),
+    ):
+      self.assertEqual(expected, self.client.get(path).get_data(as_text=True))
+
+    # the evicting request's own method and query params shouldn't matter
+    self.assertEqual('True', self.client.post('/evict?z').get_data(as_text=True))
+
+    for path, expected in (
+        ('/foo/a', '4'),
+        ('/foo/a?x=y', '2'),
+        ('/foo/b', '3'),
+    ):
+      self.assertEqual(expected, self.client.get(path).get_data(as_text=True))
 
   def test_error_unknown_status_code(self):
     with self.assertRaises(HTTPException) as e:
