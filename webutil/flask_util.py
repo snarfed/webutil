@@ -459,7 +459,7 @@ def block_cross_origin(exempt_paths=(), report_only=False):
   return handler
 
 
-def cached(cache, timeout, headers=(), status_codes=range(200, 500)):
+def cached(cache, timeout, headers=(), extra_key=None, status_codes=range(200, 500)):
   """Thin flask-caching wrapper with defaults for HTTP responses.
 
   Skips the cache if the ``cache`` URL query parameter is ``false`` or if the
@@ -470,12 +470,14 @@ def cached(cache, timeout, headers=(), status_codes=range(200, 500)):
   To evict a response, use :meth:`flask_caching.Cache.delete_cached` with the
   ``path`` kwarg, and ``query_args`` if the URL has query parameters. It evicts the
   ``GET`` response for the current request's scheme and host. Requires flask-caching
-  2.5 or later. Not supported with ``headers``.
+  2.5 or later. Not supported with ``headers`` or ``extra_key``.
 
   Args:
     cache (:class:`flask_caching.Cache`)
     timeout (:class:`datetime.timedelta`)
     headers: sequence of str, optional headers to include in the cache key
+    extra_key (callable): optional, called with the view's args, returns an extra value to
+      include in the cache key, eg the logged in user's id
     status_codes (collection of int): optional, HTTP status codes to cache,
       including 2xx and 3xx. Defaults to everything except 5xx.
   """
@@ -511,22 +513,26 @@ def cached(cache, timeout, headers=(), status_codes=range(200, 500)):
 
     orig_make_cache_key = decorated.make_cache_key
 
-    def make_cache_key(*args, **kwargs):
+    def make_cache_key(*args, use_request=False, **kwargs):
+      extra = None
       # flask-caching sets use_request when it's serving the current request
-      if kwargs.get('use_request'):
+      if use_request:
         method = request.method
         path = request.path
+        if extra_key:
+          extra = extra_key(*args, **kwargs)
       else:
         # called by Cache.delete_cached, inside a different request
-        assert not headers, "can't evict views that are cached with headers"
+        assert not headers and not extra_key, \
+          "can't evict views that are cached with headers or extra_key"
         method = 'GET'
         path = kwargs['path']
         assert path, 'path is required'
         kwargs['query_args'] = kwargs.get('query_args') or ''
 
       header_vals = '  '.join(request.headers.get(h, '') for h in sorted(headers))
-      query = orig_make_cache_key(*args, **kwargs)
-      key = f'{method} {request.host_url} {path} {query} {header_vals}'
+      query = orig_make_cache_key(*args, use_request=use_request, **kwargs)
+      key = f'{method} {request.host_url} {path} {query} {header_vals} {extra!r}'
       # hash so that keys fit in memcached's 250 byte limit and don't have characters
       # that it or cachelib don't allow
       hashed = hashlib.sha256(key.encode()).hexdigest()

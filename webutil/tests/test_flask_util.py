@@ -356,6 +356,39 @@ class FlaskUtilTest(unittest.TestCase):
         resp = self.client.get(f'/{path}', headers={'Accept': 'z' * 300 + suffix})
         self.assertEqual(path + suffix, resp.get_data(as_text=True))
 
+  def test_cached_extra_key(self):
+    cache = Cache(self.app)
+    calls = 0
+
+    @self.app.route('/<id>')
+    @flask_util.cached(cache, datetime.timedelta(days=1),
+                       extra_key=lambda id: (id, request.headers['X']))
+    def foo(id):
+      nonlocal calls
+      calls += 1
+      return str(calls)
+
+    for x, expected in ('a', '1'), ('b', '2'), ('a', '1'), ('b', '2'):
+      resp = self.client.get('/foo', headers={'X': x})
+      self.assertEqual(expected, resp.get_data(as_text=True))
+
+  def test_cached_raised_redirect(self):
+    cache = Cache(self.app)
+    calls = 0
+
+    @self.app.route('/foo')
+    @flask_util.cached(cache, datetime.timedelta(days=1))
+    def foo():
+      nonlocal calls
+      calls += 1
+      raise flask_util.Found(location='http://bar/')
+
+    for _ in range(2):
+      resp = self.client.get('/foo')
+      self.assertEqual(302, resp.status_code)
+      self.assertEqual('http://bar/', resp.headers['Location'])
+      self.assertEqual(1, calls)
+
   @unittest.skipUnless(hasattr(Cache, 'delete_cached'), 'requires flask-caching 2.5')
   def test_cached_delete_cached(self):
     cache = Cache(self.app)

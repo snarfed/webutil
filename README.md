@@ -47,6 +47,7 @@ _Non-breaking changes:_
     * Support evicting responses with flask-caching 2.5's `Cache.delete_cached`.
     * Skip the cache for requests with a session, and add `Vary: Cookie` to responses.
     * Hash cache keys so that they fit in memcached.
+    * Add `extra_key` kwarg for including extra values in the cache key.
   * Add new `block_cross_origin` `before_request` handler for CSRF protection based on Fetch Metadata headers, with `exempt_paths` and a `report_only` mode.
 * `util`:
   * `requests_fn` etc: with `gateway=True`, attach the underlying `requests.Response` to raised `BadGateway`s as `requests_response`.
