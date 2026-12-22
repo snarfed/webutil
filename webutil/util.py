@@ -1870,13 +1870,14 @@ def json_dumps(*args, **kwargs):
 
 
 def set_user_agent(val):
-  """Sets the user agent to be sent in :func:`urlopen` and :func:`requests_fn`.
+  """Sets the user agent for :func:`urlopen`, :func:`requests_fn`, :data:`session`.
 
   Args:
     val (str)
   """
   global user_agent
   user_agent = val
+  session.headers['User-Agent'] = val
 
 
 def urlopen(url_or_req, *args, **kwargs):
@@ -2001,6 +2002,7 @@ def make_session():
     default_timeout=None,
   ))
   sess.cookies = NoCookieJar()
+  sess.headers['User-Agent'] = user_agent
 
   if ip_filter_enable:
     # this is the only case where HTTPSession mounts IPFilterAdapter. re-mount

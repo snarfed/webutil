@@ -54,7 +54,7 @@ class UtilTest(testutil.TestCase):
   def setUp(self):
     super(UtilTest, self).setUp()
     util.follow_redirects_cache.clear()
-    util.user_agent = ORIG_USER_AGENT
+    util.set_user_agent(ORIG_USER_AGENT)
 
   def test_to_xml(self):
     self.assert_equals('', util.to_xml({}))
@@ -2005,6 +2005,10 @@ class UtilTest(testutil.TestCase):
 
 
 class RequestsTest(testutil.TestCase):
+  def setUp(self):
+    super().setUp()
+    util.set_user_agent(ORIG_USER_AGENT)
+
   @staticmethod
   def unbuffered_response(body, content_type):
     """An unread response, ie _content False, like the streamed ones we get in prod.
@@ -2318,6 +2322,21 @@ class RequestsTest(testutil.TestCase):
   def test_set_user_agent_requests(self, _):
     util.set_user_agent('Fooey')
     self.assertEqual(200, util.requests_get('http://xyz').status_code)
+
+  def test_set_user_agent_session(self):
+    req = requests.Request('GET', 'https://example.com/')
+    self.assertEqual(ORIG_USER_AGENT,
+                     util.session.prepare_request(req).headers['User-Agent'])
+
+    util.set_user_agent('Fooey')
+    self.assertEqual('Fooey',
+                     util.session.prepare_request(req).headers['User-Agent'])
+    self.assertEqual('Fooey',
+                     util.make_session().prepare_request(req).headers['User-Agent'])
+
+    req.headers['User-Agent'] = 'explicit'
+    self.assertEqual('explicit',
+                     util.session.prepare_request(req).headers['User-Agent'])
 
   @patch.object(util.urllib.request, 'urlopen',
                return_value=UrlopenResult(200, 'abc'))
