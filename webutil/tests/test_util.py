@@ -1613,6 +1613,50 @@ class UtilTest(testutil.TestCase):
     }, util.fetch_mf2('http://xyz', metaformats=True),
        ignore=['debug', 'rels', 'rel-urls'])
 
+  @patch.object(util.session, 'get', return_value=requests_response("""\
+<html><head>
+<link rel="micropub" href="/html-mp">
+<link rel="alternate" type="application/rss+xml" title="Feed" href="/feed">
+</head></html>""", url='http://xyz/', headers={
+    'Link': ', '.join((
+      '</mp>; rel="micropub foo"',
+      '<http://xyz/a>; rel="alternate"; type="application/json"',
+      '<http://xyz/feed>; rel="alternate bar"; type="other"',
+      '<http://[bad>; rel="baz"',
+      '<http://xyz/no-rel>',
+    )),
+  }))
+  def test_fetch_mf2_link_headers(self, _):
+    mf2 = util.fetch_mf2('http://xyz/')
+    self.assertEqual({
+      'micropub': ['http://xyz/mp', 'http://xyz/html-mp'],
+      'foo': ['http://xyz/mp'],
+      'alternate': ['http://xyz/a', 'http://xyz/feed'],
+      'bar': ['http://xyz/feed'],
+    }, mf2['rels'])
+    # headers should come first
+    self.assertEqual([
+      ('http://xyz/mp', {'text': '', 'rels': ['micropub', 'foo']}),
+      ('http://xyz/a', {
+        'text': '',
+        'rels': ['alternate'],
+        'type': 'application/json',
+      }),
+      ('http://xyz/feed', {
+        'text': '',
+        'rels': ['alternate', 'bar'],
+        'type': 'application/rss+xml',
+        'title': 'Feed',
+      }),
+      ('http://xyz/html-mp', {'text': '', 'rels': ['micropub']}),
+    ], list(mf2['rel-urls'].items()))
+
+  @patch.object(util.session, 'get', return_value=requests_response(
+    '<html></html>', url='http://final/dir/', headers={'Link': '<mp>; rel="micropub"'}))
+  def test_fetch_mf2_link_header_relative_to_final_url(self, _):
+    mf2 = util.fetch_mf2('http://xyz/')
+    self.assertEqual({'micropub': ['http://final/dir/mp']}, mf2['rels'])
+
   @patch.object(util.session, 'get',
                return_value=requests_response('', headers={'Content-Type': 'not/html'}))
   def test_fetch_mf2_wrong_content_type(self, _):

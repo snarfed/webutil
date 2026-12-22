@@ -2730,6 +2730,9 @@ def fetch_mf2(url, get_fn=requests_get, gateway=False, require_backlink=None,
   If url includes a fragment, or redirects to a URL with a fragment, only that
   element of the HTML will be parsed and returned.
 
+  Links in HTTP ``Link`` headers are merged into the returned ``rels`` and
+  ``rel-urls``, before links in the HTML.
+
   Args:
     url (str):
     get_fn (callable): matching :func:`requests.get`'s signature, for the HTTP fetch
@@ -2768,6 +2771,41 @@ def fetch_mf2(url, get_fn=requests_get, gateway=False, require_backlink=None,
 
   if not mf2:
     return None
+
+  # merge in Link headers. they go first since webmention endpoint discovery prefers
+  # them over HTML. Micropub allows both, but doesn't say which one takes precedence.
+  # https://www.w3.org/TR/webmention/#sender-discovers-receiver-webmention-endpoint
+  # https://micropub.spec.indieweb.org/#endpoint-discovery
+  rels = {}
+  rel_urls = {}
+  for link in requests.utils.parse_header_links(resp.headers.get('Link', '')):
+    try:
+      link_url = urljoin(resp.url, link['url'])
+    except ValueError:
+      logger.debug(f'Skipping bad URL in Link header: {link["url"]}')
+      continue
+
+    for rel in link.get('rel', '').split():
+      add(rels.setdefault(rel, []), link_url)
+      info = rel_urls.setdefault(link_url, {'text': '', 'rels': []})
+      add(info['rels'], rel)
+      info.update({
+        field: link[field] for field in ('type', 'title', 'media', 'hreflang')
+            if link.get(field)
+      })
+
+  for rel, urls in mf2['rels'].items():
+    rels[rel] = uniquify(rels.get(rel, []) + urls)
+
+  for link_url, html_info in mf2['rel-urls'].items():
+    info = rel_urls.get(link_url, {})
+    rel_urls[link_url] = {
+      **info,
+      **html_info,
+      'rels': uniquify(info.get('rels', []) + html_info['rels']),
+    }
+
+  mf2.update({'rels': rels, 'rel-urls': rel_urls})
 
   assert 'url' not in mf2
   mf2['url'] = resp.url
