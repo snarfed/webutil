@@ -60,7 +60,9 @@ _Non-breaking changes:_
   * `requests_fn` etc, `urlopen`: redact `REDACT_KEYS` in logged `data`, `json`, and `params` dicts.
   * `fetch_mf2`: include links from HTTP `Link` headers in the returned `rels` and `rel-urls`, before links in the HTML.
   * `session`, `make_session`: send webutil's user agent by default instead of `requests`'s. `set_user_agent` now applies to `session` too.
-  * `websocket_connect`: check the IP address that the connection actually connected to, instead of resolving the hostname separately beforehand, to prevent DNS rebinding.
+  * `websocket_connect`:
+    * Check the IP address that the connection actually connected to, instead of resolving the hostname separately beforehand, to prevent DNS rebinding.
+    * Send webutil's user agent by default instead of `websockets`'s.
 * `webmention`:
   * `discover`: improvements for parsing `Link` headers, including URLs with commas and multiple `rel` values. Match `Content-Type` case-insensitively.
 * Drop `grpcio` dependency.

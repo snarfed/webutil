@@ -1870,7 +1870,7 @@ def json_dumps(*args, **kwargs):
 
 
 def set_user_agent(val):
-  """Sets the user agent for :func:`urlopen`, :func:`requests_fn`, :data:`session`.
+  """Sets the user agent for :func:`urlopen`, :func:`requests_fn`, :func:`websocket_connect`, :data:`session`.
 
   Args:
     val (str)
@@ -1928,6 +1928,8 @@ def urlopen(url_or_req, *args, **kwargs):
 def websocket_connect(uri, **kwargs):
   """Wraps :func:`websockets.sync.client.connect` with SSRF protection.
 
+  Use :func:`set_user_agent` to change the ``User-Agent`` header to be sent.
+
   https://github.com/snarfed/webutil/issues/11
   https://github.com/snarfed/bridgy-fed/issues/2140
   https://github.com/python-websockets/websockets/issues/1793
@@ -1946,6 +1948,7 @@ def websocket_connect(uri, **kwargs):
     assert 'create_connection' not in kwargs
     kwargs['create_connection'] = create_connection
 
+  kwargs.setdefault('user_agent_header', user_agent)
   with websockets.sync.client.connect(uri, **kwargs) as ws:
     yield ws
 

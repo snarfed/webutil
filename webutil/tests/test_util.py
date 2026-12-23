@@ -2458,6 +2458,20 @@ class RequestsTest(testutil.TestCase):
     self.assertCountEqual([util.SSL_CONTEXT, None], [c.ssl_context for c in conns])
     self.assertEqual([None, None], [c.ca_certs for c in conns])
 
+  @patch.object(util, 'user_agent', 'Fooey')
+  @patch('websockets.sync.client.connect')
+  def test_websocket_connect_user_agent(self, mock_connect):
+    with util.websocket_connect('ws://relay.example.com/'):
+      pass
+    mock_connect.assert_called_once_with('ws://relay.example.com/',
+                                         user_agent_header='Fooey')
+
+    mock_connect.reset_mock()
+    with util.websocket_connect('ws://relay.example.com/', user_agent_header='Bar'):
+      pass
+    mock_connect.assert_called_once_with('ws://relay.example.com/',
+                                         user_agent_header='Bar')
+
   @patch.multiple('webutil.util', DEBUG=False, TESTING=False, LOCAL_SERVER=False)
   @patch('socket.create_connection')
   def test_websocket_connect_ssrf_blocked(self, mock_create_connection):
