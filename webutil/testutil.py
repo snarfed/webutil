@@ -21,9 +21,6 @@ import urllib3
 from . import appengine_info, models, util
 from .util import json_dumps, json_loads, HTTP_TIMEOUT
 
-RE_TYPE = (re.Pattern if hasattr(re, 'Pattern')  # python >=3.7
-           else re._pattern_type)                # python <3.7
-
 NOW = datetime(2022, 1, 2, 3, 4, 5, tzinfo=timezone.utc)
 NOW_SECONDS = int((NOW - datetime(1970, 1, 1, tzinfo=timezone.utc)).total_seconds())
 
@@ -237,7 +234,7 @@ Actual value:
     key = None
 
     try:
-      if isinstance(expected, RE_TYPE):
+      if isinstance(expected, re.Pattern):
         if not re.match(expected, actual):
           self.fail(f"{expected!r} doesn't match {actual}")
       elif isinstance(expected, dict) and isinstance(actual, dict):
@@ -353,12 +350,7 @@ class TestCase(Asserts, unittest.TestCase):
                      side_effect=AssertionError('unmocked HTTP request!'))
 
   def start_patch(self, obj, attr, **kwargs):
-    # TODO: replace with self.enterContext(patch.object(...)) once we require
-    # Python >= 3.11.
-    patcher = unittest.mock.patch.object(obj, attr, **kwargs)
-    mock = patcher.start()
-    self.addCleanup(patcher.stop)
-    return mock
+    return self.enterContext(unittest.mock.patch.object(obj, attr, **kwargs))
 
   def assert_urlopen(self, url, data=None):
     """Asserts self.mock_urlopen was called with this exact URL."""

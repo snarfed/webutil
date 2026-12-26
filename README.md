@@ -4,7 +4,7 @@ webutil [![Circle CI](https://circleci.com/gh/snarfed/webutil.svg?style=svg)](ht
 Common utilities and handler code for Python web apps.
 
 * Install with `pip install pywebutil`
-* Supports Python 3.9+
+* Supports Python 3.11+
 * [Documentation](https://webutil.readthedocs.io/)
 
 webutil is dedicated to the public domain. You may also use it under the [CC0 public domain dedication](https://creativecommons.org/share-your-work/public-domain/cc0/).
@@ -15,13 +15,22 @@ Contents
 * [`flask_util`](https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.flask_util): [Flask](https://flask.palletsprojects.com/) decorators and handlers for caching, exception handling, regular expression URL routing, domain-wide redirects, rate limiting, headers, and serving XRD and JRD templates.
 * [`logs`](https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.logs): Flask request handler that collects full trace logs from [Google Cloud Logging](https://cloud.google.com/logging/docs), formats them nicely, and serves them
 * [`models`](https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.models): minor utility [Model classes](https://googleapis.dev/python/python-ndb/latest/model.html) for the [Google Cloud Datastore](https://console.cloud.google.com/datastore/) [ndb library](https://github.com/googleapis/python-ndb)
-* [`testutil`](https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.testutil): misc utilities and helpers for [unittest](https://docs.python.org/3.9/library/unittest.html), [requests](http://python-requests.org), and [urllib](https://docs.python.org/3.9/library/urllib.html)
+* [`testutil`](https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.testutil): misc utilities and helpers for [unittest](https://docs.python.org/3.11/library/unittest.html), [requests](http://python-requests.org), and [urllib](https://docs.python.org/3.11/library/urllib.html)
 * [`util`](https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.util): wide variety of utilities for data structures, web code, etc.
 * [`webmention`](https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.webmention): [Webmention](https://webmention.net/) endpoint discovery and sending
 
 
 Changelog
 ---
+
+### 5.0 - unreleased
+
+_Breaking changes:_
+
+* Drop support for Python 3.9 and 3.10. Python 3.11 is now the minimum.
+
+_Non-breaking changes:_
+
 
 ### 4.0 - 2026-12-26
 

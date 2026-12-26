@@ -138,12 +138,7 @@ class JsonPropertyTest(testutil.TestCase):
   def setUp(self):
     super().setUp()
 
-    self.ndb_context = appengine_config.ndb_client.context()
-    self.ndb_context.__enter__()
-
-  def tearDown(self):
-    self.ndb_context.__exit__(None, None, None)
-    super().tearDown()
+    self.enterContext(appengine_config.ndb_client.context())
 
   def test_validate(self):
     for bad in 'str', 3, 3.14, True, b'bytes', (1, 2):
@@ -219,12 +214,7 @@ class EncryptedPropertyTest(testutil.TestCase):
   def setUp(self):
     super().setUp()
 
-    self.ndb_context = appengine_config.ndb_client.context()
-    self.ndb_context.__enter__()
-
-  def tearDown(self):
-    self.ndb_context.__exit__(None, None, None)
-    super().tearDown()
+    self.enterContext(appengine_config.ndb_client.context())
 
   def test_validate(self):
     with self.assertRaises(TypeError):

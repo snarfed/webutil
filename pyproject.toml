@@ -13,19 +13,19 @@ Documentation = 'https://webutil.readthedocs.io/'
 
 [project]
 name = 'pywebutil'
-version = '4.0'
+version = '5.0'
 authors = [
     { name='Ryan Barrett', email='webutil@ryanb.org' },
 ]
 description = 'Common utilities and handler code for Python web apps'
 readme = 'README.md'
-requires-python = '>=3.9'
+requires-python = '>=3.11'
 keywords = ['App Engine', 'Flask', 'Google Cloud', 'HTTP', 'web', 'webmention', 'utilities']
 license = 'CC0-1.0'
 # https://pypi.org/classifiers/
 classifiers = [
     'Programming Language :: Python :: 3',
-    'Programming Language :: Python :: 3.9',
+    'Programming Language :: Python :: 3.11',
     'Operating System :: OS Independent',
     'Intended Audience :: Developers',
     'Development Status :: 5 - Production/Stable',
@@ -59,7 +59,7 @@ tests = [
     'tweepy>=4.0',
     'ujson>=5.7.0',
     'urllib3>=1.26',
-    'webob>=1.8',
+    'webob>=1.8.3',
     'websockets>=11.0',
 ]
 html = [

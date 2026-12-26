@@ -614,8 +614,7 @@ def domain_from_link(url, minimize=True):
   domain = parsed.hostname
   if domain and minimize:
     for subdomain in ('www.', 'mobile.', 'm.'):
-      if domain.startswith(subdomain):
-        domain = domain[len(subdomain):]
+      domain = domain.removeprefix(subdomain)
 
   if domain and HOST_RE.fullmatch(domain):
     return domain
@@ -1044,14 +1043,7 @@ def parse_iso8601(val):
     :class:`datetime.datetime`
   """
   assert val
-  val = val.strip()
-  # Python <3.11's datetime.fromisoformat is stricter than 3.11+: it rejects a
-  # trailing Z, timezone offsets without a colon, and fractional seconds that
-  # aren't exactly 3 or 6 digits. Normalize all three first.
-  val = re.sub(r'Z$', '+00:00', val)
-  val = re.sub(r'([+-]\d{2})(\d{2})$', r'\1:\2', val)
-  val = re.sub(r'\.(\d+)', lambda m: '.' + m.group(1)[:6].ljust(6, '0'), val)
-  return datetime.fromisoformat(val)
+  return datetime.fromisoformat(val.strip())
 
 
 def parse_iso8601_duration(input):
@@ -1742,7 +1734,6 @@ def is_connection_failure(exception):
       http.client.NotConnected,
       socket.gaierror,
       socket.herror,
-      socket.timeout,
       TimeoutError,
       zlib.error,
       ssl.SSLError,
