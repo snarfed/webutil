@@ -13,7 +13,7 @@ Documentation = 'https://webutil.readthedocs.io/'
 
 [project]
 name = 'pywebutil'
-version = '3.0'
+version = '4.0'
 authors = [
     { name='Ryan Barrett', email='webutil@ryanb.org' },
 ]

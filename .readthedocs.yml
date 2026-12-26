@@ -16,6 +16,7 @@ python:
           - docs
           - google-cloud
           - html
+          - tests
 
 sphinx:
   configuration: docs/conf.py

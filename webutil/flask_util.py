@@ -20,7 +20,6 @@ from flask import (
   session,
 )
 from flask.views import View
-from google.cloud import ndb
 from markupsafe import escape
 import requests
 import werkzeug.exceptions
@@ -30,6 +29,11 @@ from werkzeug.routing import BaseConverter
 from . import appengine_info
 from .appengine_info import LOCAL_SERVER
 from . import util
+
+try:
+  from google.cloud import ndb
+except ImportError:
+  ndb = None
 
 logger = logging.getLogger(__name__)
 

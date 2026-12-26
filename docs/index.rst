@@ -3,9 +3,9 @@ webutil
 
 Common utilities and handler code for Python web apps.
 
-- Install with ``pip install webutil``
+- Install with ``pip install pywebutil``
 - Supports Python 3.9+
-- `Documentation <https://oauth-dropins.readthedocs.io/>`__
+- `Documentation <https://webutil.readthedocs.io/>`__
 
 webutil is dedicated to the public domain. You may also use it under the
 `CC0 public domain
@@ -14,34 +14,142 @@ dedication <https://creativecommons.org/share-your-work/public-domain/cc0/>`__.
 Contents
 --------
 
-- `flask_util <https://oauth-dropins.readthedocs.io/en/stable/source/oauth_dropins.webutil.html#module-oauth_dropins.webutil.flask_util>`__:
+- `flask_util <https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.flask_util>`__:
   `Flask <https://flask.palletsprojects.com/>`__ decorators and handlers
   for caching, exception handling, regular expression URL routing,
   domain-wide redirects, rate limiting, headers, and serving XRD and JRD
   templates.
-- `logs <https://oauth-dropins.readthedocs.io/en/stable/source/oauth_dropins.webutil.html#module-oauth_dropins.webutil.logs>`__:
+- `logs <https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.logs>`__:
   Flask request handler that collects full trace logs from `Google Cloud
   Logging <https://cloud.google.com/logging/docs>`__, formats them
   nicely, and serves them
-- `models <https://oauth-dropins.readthedocs.io/en/stable/source/oauth_dropins.webutil.html#module-oauth_dropins.webutil.models>`__:
+- `models <https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.models>`__:
   minor utility `Model
   classes <https://googleapis.dev/python/python-ndb/latest/model.html>`__
   for the `Google Cloud
   Datastore <https://console.cloud.google.com/datastore/>`__ `ndb
   library <https://github.com/googleapis/python-ndb>`__
-- `testutil <https://oauth-dropins.readthedocs.io/en/stable/source/oauth_dropins.webutil.html#module-oauth_dropins.webutil.testutil>`__:
+- `testutil <https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.testutil>`__:
   misc utilities and helpers for
   `unittest <https://docs.python.org/3.9/library/unittest.html>`__,
   `requests <http://python-requests.org>`__, and
   `urllib <https://docs.python.org/3.9/library/urllib.html>`__
-- `util <https://oauth-dropins.readthedocs.io/en/stable/source/oauth_dropins.webutil.html#module-oauth_dropins.webutil.util>`__:
+- `util <https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.util>`__:
   wide variety of utilities for data structures, web code, etc.
-- `webmention <https://oauth-dropins.readthedocs.io/en/stable/source/oauth_dropins.webutil.html#module-oauth_dropins.webutil.webmention>`__:
+- `webmention <https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.webmention>`__:
   `Webmention <https://webmention.net/>`__ endpoint discovery and
   sending
 
 Changelog
 ---------
+
+4.0 - 2026-12-26
+~~~~~~~~~~~~~~~~
+
+*Breaking changes:*
+
+- ``logs``:
+
+  - ``maybe_link``: return ``markupsafe.Markup`` instead of ``str``.
+
+- ``util``:
+
+  - ``pretty_link``: return ``markupsafe.Markup`` instead of ``str``.
+  - ``linkify``: only accept plain text, not HTML. HTML-escape the
+    non-link text, and return ``markupsafe.Markup`` instead of ``str``.
+    HTML links in the input are no longer skipped.
+
+- ``flask_util``:
+
+  - ``cached``: replace the ``http_5xx`` kwarg with ``status_codes``, a
+    collection of all HTTP status codes to cache. Defaults to
+    ``range(200, 500)``.
+  - ``flash``: remove the ``escape`` kwarg. Messages are now always
+    ``markupsafe.Markup``: plain strings are escaped with
+    ``markupsafe.escape``, ``Markup`` is passed through as is. Templates
+    can render flashed messages without ``|safe``.
+  - ``canonicalize_domain``, ``canonicalize_request_domain``: swap
+    argument order to ``(to_domain, from_domains=None)``.
+    ``from_domains=None`` redirects all domains except ``localhost`` and
+    ``127.0.0.1``, on any port.
+  - ``XrdOrJrd``: use real content negotiation, with quality values, via
+    Werkzeug’s ``MIMEAccept.best_match``. When a request accepts JRD and
+    XRD equally, return the handler’s ``DEFAULT_TYPE``, not whichever
+    comes first in ``Accept``. Other types, eg
+    ``application/activity+json``, no longer match JRD.
+
+*Non-breaking changes:*
+
+- ``appengine_config``:
+
+  - On Cloud Run, include the project id in log entries’ trace ids so
+    that Cloud Logging links them to their requests and traces.
+
+- ``flask_util``:
+
+  - Make ``google-cloud-ndb`` import optional, so that this module can
+    be used without the ``google-cloud`` extra.
+  - ``cached``:
+
+    - Support evicting responses with flask-caching 2.5’s
+      ``Cache.delete_cached``.
+    - Skip the cache for requests with a session, and add
+      ``Vary: Cookie`` to responses.
+    - Hash cache keys so that they fit in memcached.
+    - Add ``extra_key`` kwarg for including extra values in the cache
+      key.
+
+  - Add new ``block_cross_origin`` ``before_request`` handler for CSRF
+    protection based on Fetch Metadata headers, with ``exempt_paths``
+    and a ``report_only`` mode.
+
+- ``util``:
+
+  - ``requests_fn`` etc: with ``gateway=True``, attach the underlying
+    ``requests.Response`` to raised ``BadGateway``\ s as
+    ``requests_response``.
+  - ``requests_fn`` etc: with ``gateway=True``, when the punycode retry
+    for an invalid IDNA 2008 domain also fails, raise ``BadRequest``
+    (HTTP 400) instead of the raw ``InvalidURL``.
+  - ``GrpcLoggingInterceptor`` is now only defined if ``grpcio`` is
+    installed.
+  - ``is_web``: return False for URLs without a host, eg ``http://`` or
+    ``https:///foo``.
+  - ``interpret_http_exception``: support
+    ``requests_oauth2client.OAuth2Error``. Map ``InvalidGrant`` to HTTP
+    401.
+  - Add new ``content_type`` function that returns a response’s lower
+    case media type, without parameters.
+  - Add new ``redact`` function and ``REDACT_KEYS`` constant for
+    redacting secrets in logs, including in dicts, other mappings, and
+    HTTP headers. Only redacts in prod.
+  - ``requests_fn`` etc, ``urlopen``: redact ``REDACT_KEYS`` in logged
+    ``data``, ``json``, and ``params`` dicts.
+  - ``fetch_mf2``: include links from HTTP ``Link`` headers in the
+    returned ``rels`` and ``rel-urls``, before links in the HTML.
+  - ``session``, ``make_session``: send webutil’s user agent by default
+    instead of ``requests``\ ’s. ``set_user_agent`` now applies to
+    ``session`` too.
+  - ``session``, ``make_session``: optimization: load the CA bundle
+    once, into a shared SSL context, instead of on every new HTTPS
+    connection.
+  - ``websocket_connect``:
+
+    - Check the IP address that the connection actually connected to,
+      instead of resolving the hostname separately beforehand, to
+      prevent DNS rebinding.
+    - Send webutil’s user agent by default instead of
+      ``websockets``\ ’s.
+
+- ``webmention``:
+
+  - ``discover``: improvements for parsing ``Link`` headers, including
+    URLs with commas and multiple ``rel`` values. Match ``Content-Type``
+    case-insensitively.
+
+- Drop ``grpcio`` dependency.
+
+.. _section-1:
 
 3.0 - 2026-10-14
 ~~~~~~~~~~~~~~~~
@@ -98,7 +206,7 @@ Changelog
     as wall clock time and their UTC offset was ignored.
   - ``trim_nulls``: add ``keep_empty_values_in`` kwarg.
 
-.. _section-1:
+.. _section-2:
 
 2.0 - 2026-06-29
 ~~~~~~~~~~~~~~~~
@@ -129,7 +237,7 @@ Changelog
 
   - ``requests_*``: add new ``log_data`` boolean kwarg.
 
-.. _section-2:
+.. _section-3:
 
 1.0 - 2026-05-27
 ~~~~~~~~~~~~~~~~
@@ -169,12 +277,12 @@ Here’s how to package, test, and ship a new release.
     ``sh  uv build  twine upload -r pypitest dist/pywebutil-$ver.tar.gz dist/pywebutil-$ver-py3-none-any.whl``
 
 7.  Install from test.pypi.org.
-    ``sh  cd /tmp  python3 -m venv .venv  source .venv/bin/activate.csh  pip3 install -i https://test.pypi.org/simple --extra-index-url https://pypi.org/simple pywebutil``
+    ``sh  cd /tmp  python3 -m venv .venv  source .venv/bin/activate.csh  'pip' install -i https://test.pypi.org/simple --extra-index-url https://pypi.org/simple pywebutil``
 
 8.  Smoke test that the code trivially loads and runs.
     ``sh  python  # run test code below`` Test code to paste into the
     interpreter:
-    ``py  from webutil import util  util.__file__  util.UrlCanonicalizer()('http://asdf.com')  # should print 'https://asdf.com/'  exit()``
+    ``py  from webutil import util  util.__file__  util.UrlCanonicalizer()('http://asdf.com')  # should print 'https://asdf.com'  exit()``
 
 9.  Tag the release in git. In the tag message editor, delete the
     generated comments at bottom, leave the first line blank (to omit

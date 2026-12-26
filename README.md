@@ -3,27 +3,27 @@ webutil [![Circle CI](https://circleci.com/gh/snarfed/webutil.svg?style=svg)](ht
 
 Common utilities and handler code for Python web apps.
 
-* Install with `pip install webutil`
+* Install with `pip install pywebutil`
 * Supports Python 3.9+
-* [Documentation](https://oauth-dropins.readthedocs.io/)
+* [Documentation](https://webutil.readthedocs.io/)
 
 webutil is dedicated to the public domain. You may also use it under the [CC0 public domain dedication](https://creativecommons.org/share-your-work/public-domain/cc0/).
 
 
 Contents
 ---
-* [`flask_util`](https://oauth-dropins.readthedocs.io/en/stable/source/oauth_dropins.webutil.html#module-oauth_dropins.webutil.flask_util): [Flask](https://flask.palletsprojects.com/) decorators and handlers for caching, exception handling, regular expression URL routing, domain-wide redirects, rate limiting, headers, and serving XRD and JRD templates.
-* [`logs`](https://oauth-dropins.readthedocs.io/en/stable/source/oauth_dropins.webutil.html#module-oauth_dropins.webutil.logs): Flask request handler that collects full trace logs from [Google Cloud Logging](https://cloud.google.com/logging/docs), formats them nicely, and serves them
-* [`models`](https://oauth-dropins.readthedocs.io/en/stable/source/oauth_dropins.webutil.html#module-oauth_dropins.webutil.models): minor utility [Model classes](https://googleapis.dev/python/python-ndb/latest/model.html) for the [Google Cloud Datastore](https://console.cloud.google.com/datastore/) [ndb library](https://github.com/googleapis/python-ndb)
-* [`testutil`](https://oauth-dropins.readthedocs.io/en/stable/source/oauth_dropins.webutil.html#module-oauth_dropins.webutil.testutil): misc utilities and helpers for [unittest](https://docs.python.org/3.9/library/unittest.html), [requests](http://python-requests.org), and [urllib](https://docs.python.org/3.9/library/urllib.html)
-* [`util`](https://oauth-dropins.readthedocs.io/en/stable/source/oauth_dropins.webutil.html#module-oauth_dropins.webutil.util): wide variety of utilities for data structures, web code, etc.
-* [`webmention`](https://oauth-dropins.readthedocs.io/en/stable/source/oauth_dropins.webutil.html#module-oauth_dropins.webutil.webmention): [Webmention](https://webmention.net/) endpoint discovery and sending
+* [`flask_util`](https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.flask_util): [Flask](https://flask.palletsprojects.com/) decorators and handlers for caching, exception handling, regular expression URL routing, domain-wide redirects, rate limiting, headers, and serving XRD and JRD templates.
+* [`logs`](https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.logs): Flask request handler that collects full trace logs from [Google Cloud Logging](https://cloud.google.com/logging/docs), formats them nicely, and serves them
+* [`models`](https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.models): minor utility [Model classes](https://googleapis.dev/python/python-ndb/latest/model.html) for the [Google Cloud Datastore](https://console.cloud.google.com/datastore/) [ndb library](https://github.com/googleapis/python-ndb)
+* [`testutil`](https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.testutil): misc utilities and helpers for [unittest](https://docs.python.org/3.9/library/unittest.html), [requests](http://python-requests.org), and [urllib](https://docs.python.org/3.9/library/urllib.html)
+* [`util`](https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.util): wide variety of utilities for data structures, web code, etc.
+* [`webmention`](https://webutil.readthedocs.io/en/stable/source/webutil.html#module-webutil.webmention): [Webmention](https://webmention.net/) endpoint discovery and sending
 
 
 Changelog
 ---
 
-### 4.0 - unreleased
+### 4.0 - 2026-12-26
 
 _Breaking changes:_
 
@@ -43,6 +43,7 @@ _Non-breaking changes:_
 * `appengine_config`:
   * On Cloud Run, include the project id in log entries' trace ids so that Cloud Logging links them to their requests and traces.
 * `flask_util`:
+  * Make `google-cloud-ndb` import optional, so that this module can be used without the `google-cloud` extra.
   * `cached`:
     * Support evicting responses with flask-caching 2.5's `Cache.delete_cached`.
     * Skip the cache for requests with a session, and add `Vary: Cookie` to responses.
@@ -60,6 +61,7 @@ _Non-breaking changes:_
   * `requests_fn` etc, `urlopen`: redact `REDACT_KEYS` in logged `data`, `json`, and `params` dicts.
   * `fetch_mf2`: include links from HTTP `Link` headers in the returned `rels` and `rel-urls`, before links in the HTML.
   * `session`, `make_session`: send webutil's user agent by default instead of `requests`'s. `set_user_agent` now applies to `session` too.
+  * `session`, `make_session`: optimization: load the CA bundle once, into a shared SSL context, instead of on every new HTTPS connection.
   * `websocket_connect`:
     * Check the IP address that the connection actually connected to, instead of resolving the hostname separately beforehand, to prevent DNS rebinding.
     * Send webutil's user agent by default instead of `websockets`'s.
@@ -166,7 +168,7 @@ Here's how to package, test, and ship a new release.
     from webutil import util
     util.__file__
     util.UrlCanonicalizer()('http://asdf.com')
-    # should print 'https://asdf.com/'
+    # should print 'https://asdf.com'
     exit()
     ```
 1. Tag the release in git. In the tag message editor, delete the generated comments at bottom, leave the first line blank (to omit the release "title" in github), put `### Notable changes` on the second line, then copy and paste this version's changelog contents below it.
