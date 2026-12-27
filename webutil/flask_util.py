@@ -2,6 +2,7 @@
 import functools
 import hashlib
 import html
+import io
 from ipaddress import ip_address, ip_network
 import logging
 import os
@@ -17,14 +18,16 @@ from flask import (
   render_template,
   request,
   Response,
+  send_file,
   session,
 )
 from flask.views import View
 from markupsafe import escape
 import requests
 import werkzeug.exceptions
-from werkzeug.exceptions import BadRequestKeyError, HTTPException
+from werkzeug.exceptions import BadRequestKeyError, HTTPException, NotFound
 from werkzeug.routing import BaseConverter
+from werkzeug.utils import safe_join
 
 from . import appengine_info
 from .appengine_info import LOCAL_SERVER
@@ -378,6 +381,46 @@ def no_cache_sessions(resp):
     resp.headers['Cache-Control'] = 'no-store'
 
   return resp
+
+
+def send_static(dir, filename):
+  """Serves a static file with an ``ETag`` based on its contents.
+
+  Alternative to Flask's built in static file serving (eg
+  :meth:`flask.Flask.send_static_file`, :func:`flask.send_from_directory`) because
+  those use files' modified times and sizes instead. Some container builds, eg Google
+  Cloud's buildpacks, set all files' modified times to the same constant, so if a
+  file changes but its size doesn't, browsers don't see the new version.
+
+  Reads the whole file into memory, so only use this for small files.
+
+  Install with eg::
+
+      @app.get('/static/<path:filename>')
+      def static_file(filename):
+        return send_static(Path(__file__).parent / 'static', filename)
+
+  Args:
+    dir (str or pathlib.Path): absolute path
+    filename (str): path inside ``dir``. May be untrusted.
+
+  Returns:
+    flask.Response:
+
+  Raises:
+    werkzeug.exceptions.NotFound: if the file doesn't exist or is outside ``dir``
+
+  """
+  path = safe_join(str(dir), filename)
+  if not path or not os.path.isfile(path):
+    raise NotFound()
+
+  with open(path, 'rb') as f:
+    contents = f.read()
+
+  # pass contents, not path, so that Flask doesn't add Last-Modified
+  return send_file(io.BytesIO(contents), download_name=os.path.basename(path),
+                   etag=hashlib.sha256(contents).hexdigest())
 
 
 def csp_report():

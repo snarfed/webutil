@@ -33,6 +33,7 @@ _Non-breaking changes:_
 
 * `flask_util`:
   * Add `no_cache_sessions`, an `after_request` handler that prevents caching `Cache-Control: public` responses to requests with cookies.
+  * Add `send_static`, serves a static file with an `ETag` based on its contents instead of its modified time and size.
 
 ### 4.0 - 2026-12-26
 

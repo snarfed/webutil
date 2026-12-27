@@ -1,6 +1,8 @@
 """Unit tests for flask_util.py."""
 import datetime
 import os
+from pathlib import Path
+import tempfile
 import unittest
 
 from flask import (
@@ -566,6 +568,52 @@ class FlaskUtilTest(unittest.TestCase):
         with self.subTest(path=path, client=client):
           resp = client.get(path)
           self.assertEqual(expected, resp.headers.get('Cache-Control'))
+
+  def test_send_static(self):
+    tmp = tempfile.TemporaryDirectory()
+    self.addCleanup(tmp.cleanup)
+    static = Path(tmp.name) / 'static'
+    (static / 'sub').mkdir(parents=True)
+    file = static / 'sub' / 'x.css'
+    (Path(tmp.name) / 'secret').write_text('nope')
+
+    def write(contents):
+      # some container builds, eg GCP buildpacks, set all files to the same mtime
+      file.write_text(contents)
+      os.utime(file, (315532801, 315532801))
+
+    @self.app.route('/files/<path:filename>')
+    def static_file(filename):
+      return flask_util.send_static(static, filename)
+
+    write('a { color: #000 }')
+    first = self.client.get('/files/sub/x.css')
+    self.assertEqual(200, first.status_code)
+    self.assertEqual('a { color: #000 }', first.get_data(as_text=True))
+    self.assertEqual('text/css; charset=utf-8', first.headers['Content-Type'])
+    self.assertEqual('no-cache', first.headers['Cache-Control'])
+    self.assertNotIn('Last-Modified', first.headers)
+
+    etag = first.headers['ETag']
+    resp = self.client.get('/files/sub/x.css', headers={'If-None-Match': etag})
+    self.assertEqual(304, resp.status_code)
+    self.assertEqual(etag, resp.headers['ETag'])
+
+    # same size and mtime, different contents
+    write('a { color: #fff }')
+    for headers in (
+        {'If-None-Match': etag},
+        {'If-Modified-Since': 'Tue, 01 Jan 1980 00:00:01 GMT'},
+    ):
+      with self.subTest(headers=headers):
+        resp = self.client.get('/files/sub/x.css', headers=headers)
+        self.assertEqual(200, resp.status_code)
+        self.assertEqual('a { color: #fff }', resp.get_data(as_text=True))
+        self.assertNotEqual(etag, resp.headers['ETag'])
+
+    for path in 'missing.css', 'sub', '../secret', '%2e%2e/secret', 'sub/x%00.css':
+      with self.subTest(path=path):
+        self.assertEqual(404, self.client.get(f'/files/{path}').status_code)
 
   def test_default_modern_headers(self):
     self.app.after_request(flask_util.default_modern_headers)
