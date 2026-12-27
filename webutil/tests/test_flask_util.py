@@ -550,17 +550,22 @@ class FlaskUtilTest(unittest.TestCase):
         self.assertEqual(expected, resp.headers.get('Cache-Control'))
         self.assertNotIn('Vary', resp.headers)
 
-    with self.client.session_transaction() as sess:
+    session_client = self.app.test_client()
+    with session_client.session_transaction() as sess:
       sess['x'] = 'y'
 
-    for path, expected in (
-        ('/public', 'no-store'),
-        ('/no-cache', 'no-cache'),
-        ('/none', None),
-    ):
-      with self.subTest(path=path, session=True):
-        resp = self.client.get(path)
-        self.assertEqual(expected, resp.headers.get('Cache-Control'))
+    cookie_client = self.app.test_client()
+    cookie_client.set_cookie('logins', 'x')
+
+    for client in session_client, cookie_client:
+      for path, expected in (
+          ('/public', 'no-store'),
+          ('/no-cache', 'no-cache'),
+          ('/none', None),
+      ):
+        with self.subTest(path=path, client=client):
+          resp = client.get(path)
+          self.assertEqual(expected, resp.headers.get('Cache-Control'))
 
   def test_default_modern_headers(self):
     self.app.after_request(flask_util.default_modern_headers)

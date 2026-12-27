@@ -11,7 +11,6 @@ import urllib.parse
 import flask
 from flask import (
   abort,
-  current_app,
   get_flashed_messages,
   make_response,
   redirect,
@@ -361,11 +360,12 @@ def default_modern_headers(resp):
 
 
 def no_cache_sessions(resp):
-  """Prevents caching ``Cache-Control: public`` responses to requests with sessions.
+  """Prevents caching ``Cache-Control: public`` responses to requests with cookies.
 
-  They may include the user's logins, flashed messages, etc.
+  They may include the user's logins, flashed messages, etc. Checks for any cookies, not
+  just the session, since some apps store logins in their own cookies.
 
-  Responses to requests without sessions still need ``Vary: Cookie`` if they use the
+  Responses to requests without cookies still need ``Vary: Cookie`` if they use the
   session, so that browsers don't reuse them after the user logs in. Flask adds that
   automatically.
 
@@ -374,8 +374,7 @@ def no_cache_sessions(resp):
       app.after_request(no_cache_sessions)
   """
   # don't use flask.session here, that makes Flask add Vary: Cookie to every response
-  if (resp.cache_control.public
-      and current_app.config['SESSION_COOKIE_NAME'] in request.cookies):
+  if resp.cache_control.public and request.cookies:
     resp.headers['Cache-Control'] = 'no-store'
 
   return resp
