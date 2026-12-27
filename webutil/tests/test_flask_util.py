@@ -525,6 +525,18 @@ class FlaskUtilTest(unittest.TestCase):
     self.assertEqual(501, resp.status_code)
     self.assertNotIn('A', resp.headers)
 
+  def test_headers_returned_error(self):
+    @self.app.route('/foo')
+    @flask_util.headers({'A': 'B'}, error_codes=(431,))
+    def foo():
+      return 'fooey', int(request.args['code'])
+
+    for code, expected in (302, 'B'), (431, 'B'), (503, None):
+      with self.subTest(code=code):
+        resp = self.client.get(f'/foo?code={code}')
+        self.assertEqual(code, resp.status_code)
+        self.assertEqual(expected, resp.headers.get('A'))
+
   def test_no_cache_sessions(self):
     self.app.after_request(flask_util.no_cache_sessions)
 

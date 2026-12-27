@@ -638,7 +638,8 @@ def headers(headers, error_codes=(404,)):
         raise
 
       resp = make_response(ret)
-      resp.headers.update(headers)
+      if resp.status_code < 400 or resp.status_code in error_codes:
+        resp.headers.update(headers)
       return resp
 
     return decorated

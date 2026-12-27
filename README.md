@@ -34,6 +34,7 @@ _Non-breaking changes:_
 * `flask_util`:
   * Add `no_cache_sessions`, an `after_request` handler that prevents caching `Cache-Control: public` responses to requests with cookies.
   * Add `send_static`, serves a static file with an `ETag` based on its contents instead of its modified time and size.
+  * `headers`: bug fix, only add headers to returned 4xx and 5xx responses if they're in `error_codes`, like we already do for raised exceptions.
 
 ### 4.0 - 2026-12-26
 
