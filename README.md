@@ -31,6 +31,8 @@ _Breaking changes:_
 
 _Non-breaking changes:_
 
+* `flask_util`:
+  * Add `no_cache_sessions`, an `after_request` handler that prevents caching `Cache-Control: public` responses to requests with session cookies.
 
 ### 4.0 - 2026-12-26
 

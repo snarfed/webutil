@@ -523,6 +523,45 @@ class FlaskUtilTest(unittest.TestCase):
     self.assertEqual(501, resp.status_code)
     self.assertNotIn('A', resp.headers)
 
+  def test_no_cache_sessions(self):
+    self.app.after_request(flask_util.no_cache_sessions)
+
+    @self.app.route('/public')
+    @flask_util.headers({'Cache-Control': 'public, max-age=3600'})
+    def public():
+      return 'OK'
+
+    @self.app.route('/no-cache')
+    @flask_util.headers({'Cache-Control': 'no-cache'})
+    def no_cache():
+      return 'OK'
+
+    @self.app.route('/none')
+    def none():
+      return 'OK'
+
+    for path, expected in (
+        ('/public', 'public, max-age=3600'),
+        ('/no-cache', 'no-cache'),
+        ('/none', None),
+    ):
+      with self.subTest(path=path):
+        resp = self.client.get(path)
+        self.assertEqual(expected, resp.headers.get('Cache-Control'))
+        self.assertNotIn('Vary', resp.headers)
+
+    with self.client.session_transaction() as sess:
+      sess['x'] = 'y'
+
+    for path, expected in (
+        ('/public', 'no-store'),
+        ('/no-cache', 'no-cache'),
+        ('/none', None),
+    ):
+      with self.subTest(path=path, session=True):
+        resp = self.client.get(path)
+        self.assertEqual(expected, resp.headers.get('Cache-Control'))
+
   def test_default_modern_headers(self):
     self.app.after_request(flask_util.default_modern_headers)
 
