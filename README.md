@@ -35,6 +35,8 @@ _Non-breaking changes:_
   * Add `no_cache_sessions`, an `after_request` handler that prevents caching `Cache-Control: public` responses to requests with cookies.
   * Add `send_static`, serves a static file with an `ETag` based on its contents instead of its modified time and size.
   * `headers`: bug fix, only add headers to returned 4xx and 5xx responses if they're in `error_codes`, like we already do for raised exceptions.
+* `util`:
+  * Add `is_temporary_failure`, returns whether an exception from an HTTP request is a connection failure, timeout, or HTTP 429 or 5xx.
 
 ### 4.0 - 2026-12-26
 

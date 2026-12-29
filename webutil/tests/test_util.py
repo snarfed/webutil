@@ -1269,6 +1269,37 @@ class UtilTest(testutil.TestCase):
               ):
       self.assertFalse(util.is_connection_failure(e), repr(e))
 
+  def test_is_temporary_failure(self):
+    def bad_gateway(resp):
+      err = BadGateway('nope')
+      err.requests_response = resp
+      return err
+
+    for expected, err in (
+        (True, requests.ConnectionError('nope')),
+        (True, requests.Timeout('nope')),
+        (True, bad_gateway(None)),
+        (False, requests.TooManyRedirects(response=requests_response(status=302))),
+        (False, requests.exceptions.InvalidURL('nope')),
+        (False, BadRequest('nope')),
+        (False, ValueError('nope')),
+    ):
+      with self.subTest(err=err):
+        self.assertEqual(expected, util.is_temporary_failure(err))
+
+    for expected, status in (
+        (True, 429),
+        (True, 500),
+        (True, 503),
+        (False, 200),
+        (False, 404),
+        (False, 410),
+    ):
+      resp = requests_response(status=status)
+      for err in requests.HTTPError(response=resp), bad_gateway(resp):
+        with self.subTest(err=err, status=status):
+          self.assertEqual(expected, util.is_temporary_failure(err))
+
   def test_file_limiter(self):
     buf = io.StringIO('abcdefghijk')
 

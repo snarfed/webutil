@@ -35,6 +35,7 @@ from requests_hardened import Config, HTTPSession, ip_filter
 from requests_hardened.ip_filter import get_ip_address, InvalidIPAddress
 from requests_hardened.ip_filter_adapter import IPFilterAdapter
 from werkzeug.datastructures import Headers
+import werkzeug.exceptions
 
 from .appengine_info import DEBUG, TESTING, LOCAL_SERVER, PROD
 
@@ -77,11 +78,10 @@ except ImportError:
 try:
   import urllib3
 except ImportError:
-  if requests:
-    try:
-      from requests.packages import urllib3
-    except ImportError:
-      urllib3 = None
+  try:
+    from requests.packages import urllib3
+  except ImportError:
+    urllib3 = None
 
 try:
   import webob
@@ -106,12 +106,6 @@ try:
   )
 except ImportError:
   websockets = None
-
-try:
-  import werkzeug
-  import werkzeug.exceptions
-except ImportError:
-  werkzeug = None
 
 # Used in parse_html() and friends.
 try:
@@ -1524,7 +1518,7 @@ def interpret_http_exception(exception):
     code = e.code
     body = e.plain_body({})
 
-  elif werkzeug and isinstance(e, werkzeug.exceptions.HTTPException):
+  elif isinstance(e, werkzeug.exceptions.HTTPException):
     code = e.code
     body = e.get_description()
 
@@ -1554,7 +1548,7 @@ def interpret_http_exception(exception):
     code = '400'
     body = ''
 
-  elif ((requests and isinstance(e, requests.HTTPError)) or
+  elif (isinstance(e, requests.HTTPError) or
         (prawcore and isinstance(e, prawcore.exceptions.ResponseException))):
     code = e.response.status_code
     # TODO: this (and same below) can raise if the body was already read:
@@ -1737,19 +1731,15 @@ def is_connection_failure(exception):
       TimeoutError,
       zlib.error,
       ssl.SSLError,
-  ]
-  if prawcore:
-    types += [
-      prawcore.exceptions.RequestException,
-    ]
-
-  if requests:
-    types += [
       requests.exceptions.ChunkedEncodingError,
       requests.exceptions.ContentDecodingError,
       requests.ConnectionError,
       requests.Timeout,
       requests.TooManyRedirects,
+  ]
+  if prawcore:
+    types += [
+      prawcore.exceptions.RequestException,
     ]
 
   if urllib3:
@@ -1778,6 +1768,30 @@ def is_connection_failure(exception):
     return True
 
   return False
+
+
+def is_temporary_failure(exception):
+  """Returns True if an HTTP request failed without a real answer from the server.
+
+  ...ie a connection failure, timeout, or HTTP 429 or 5xx. False otherwise.
+
+  Args:
+    exception (Exception): raised by :func:`requests_get` etc, with or without
+      ``gateway=True``, or by :meth:`requests.Response.raise_for_status`. A
+      :class:`werkzeug.exceptions.BadGateway` without a ``requests_response`` is
+      assumed to be a connection failure from ``gateway=True``.
+
+  Returns:
+    bool:
+  """
+  # requests_fn with gateway=True converts all HTTP errors to 502, so look at the
+  # original response
+  for attr in 'requests_response', 'response':
+    if (resp := getattr(exception, attr, None)) is not None:
+      return resp.status_code == 429 or resp.status_code // 100 == 5
+
+  return (isinstance(exception, werkzeug.exceptions.BadGateway)
+          or is_connection_failure(exception))
 
 
 class FileLimiter(object):
