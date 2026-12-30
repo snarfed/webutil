@@ -31,6 +31,8 @@ _Breaking changes:_
 
 _Non-breaking changes:_
 
+* `appengine_config`:
+  * On App Engine and Cloud Run, truncate log messages to 50k characters. Cloud Logging drops log entries over 256KB.
 * `flask_util`:
   * Add `no_cache_sessions`, an `after_request` handler that prevents caching `Cache-Control: public` responses to requests with cookies.
   * Add `send_static`, serves a static file with an `ETag` based on its contents instead of its modified time and size.

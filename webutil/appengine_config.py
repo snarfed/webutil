@@ -10,7 +10,24 @@ from .appengine_info import DEBUG, LOCAL_SERVER, GAE, CLOUD_RUN
 from . import util
 util.beautifulsoup_parser = 'lxml'
 
+# Cloud Logging rejects log entries over 256KB. UTF-8 is at most 4 bytes per char.
+# https://docs.cloud.google.com/logging/quotas#log-limits
+# https://github.com/googleapis/python-logging/issues/53
+# https://stackoverflow.com/questions/59398479/why-is-my-app-engine-app-hitting-the-stackdriver-logging-256kb-limit
+MAX_LOG_CHARS = 50_000
+
 thread_local = threading.local()
+
+
+class TruncatingFormatter(logging.Formatter):
+  """Truncates log messages, including stack traces, to :const:`MAX_LOG_CHARS`."""
+  def format(self, record):
+    msg = super().format(record)
+    if len(msg) <= MAX_LOG_CHARS:
+      return msg
+
+    return f'{msg[:MAX_LOG_CHARS]}... [truncated, was {len(msg)} chars]'
+
 
 # make oauthlib let us use non-SSL http://localhost when running locally
 # https://oauthlib.readthedocs.io/en/latest/oauth2/security.html#envvar-OAUTHLIB_INSECURE_TRANSPORT
@@ -47,14 +64,14 @@ try:
     # https://docs.cloud.google.com/logging/docs/structured-logging#structured_logging_special_fields
     _, project = google.auth.default()
     handler = StructuredLogHandler(stream=sys.stdout, project_id=project)
+    handler.setFormatter(TruncatingFormatter())
     logging.basicConfig(handlers=[handler], level=logging.DEBUG)
   elif GAE:
     logging_client = thread_local.logging_client = google.cloud.logging.Client()
     logging_client.setup_logging(log_level=logging.DEBUG)
-    # this currently occasionally hits the 256KB batch limit and
-    # crashes in the background service. i've tried batch_size=1 and
-    # SyncTransport, but no luck, same thing.
-    # https://stackoverflow.com/questions/59398479
+    # calling setup_logging again replaces this handler, and loses this formatter
+    for handler in logging.getLogger().handlers:
+      handler.setFormatter(TruncatingFormatter())
   else:
     # plain text for local dev
     logging.basicConfig()
