@@ -4,7 +4,6 @@ Spec: https://webmention.net/draft/
 """
 from collections import namedtuple
 import logging
-import re
 from urllib.parse import urlparse, urljoin
 
 import requests
@@ -13,7 +12,13 @@ from . import util
 
 logger = logging.getLogger(__name__)
 
-WEBMENTION_REL_RE = re.compile(r'(https?://)?webmention(\.org/?)?')
+WEBMENTION_RELS = (
+  'webmention',
+  'http://webmention.org',
+  'http://webmention.org/',
+  'https://webmention.org',
+  'https://webmention.org/',
+)
 
 Endpoint = namedtuple('Endpoint', ('endpoint', 'response'))
 """Returned by :class:`discover`.
@@ -56,9 +61,8 @@ def discover(url, follow_meta_refresh=False, **requests_kwargs):
 
   # look in headers
   for link in requests.utils.parse_header_links(resp.headers.get('Link', '')):
-    if any(WEBMENTION_REL_RE.fullmatch(rel)
-           for rel in link.get('rel', '').split()):
-      endpoint = util.fragmentless(urljoin(url, link['url']))
+    if any(rel in WEBMENTION_RELS for rel in link.get('rel', '').split()):
+      endpoint = util.fragmentless(urljoin(resp.url, link['url']))
       logger.debug(f'Webmention discovery: got endpoint in Link header: {endpoint}')
       return Endpoint(endpoint, resp)
 
@@ -70,17 +74,17 @@ def discover(url, follow_meta_refresh=False, **requests_kwargs):
 
   # look in the content
   soup = util.parse_html(resp.text)
-  for tag in soup.find_all(
-      ('link', 'a'), attrs={'rel': ('webmention', 'http://webmention.org/')}):
-    if tag and tag.get('href'):
-      endpoint = util.fragmentless(urljoin(url, tag['href']))
+  for tag in soup.find_all(('link', 'a'), attrs={'rel': WEBMENTION_RELS}):
+    # empty href is valid, it's a relative URL that points to the page itself
+    if tag.get('href') is not None:
+      endpoint = util.fragmentless(urljoin(resp.url, tag['href']))
       logger.debug(f'Webmention discovery: got endpoint in tag: {endpoint}')
       return Endpoint(endpoint, resp)
 
   http_equiv = util.fetch_http_equiv(soup)
   if http_equiv: # else implicit break out and continue like normal
-    endpoint = util.fragmentless(urljoin(url, http_equiv))
-    if follow_meta_refresh and url != endpoint:
+    endpoint = util.fragmentless(urljoin(resp.url, http_equiv))
+    if follow_meta_refresh and endpoint not in (url, resp.url):
       logger.debug(f'Webmention discovery: following http_equiv: {endpoint}')
       return discover(endpoint, **requests_kwargs)
 

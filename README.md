@@ -39,6 +39,11 @@ _Non-breaking changes:_
   * `headers`: bug fix, only add headers to returned 4xx and 5xx responses if they're in `error_codes`, like we already do for raised exceptions.
 * `util`:
   * Add `is_temporary_failure`, returns whether an exception from an HTTP request is a connection failure, timeout, or HTTP 429 or 5xx.
+* `webmention`:
+  * `discover` bug fixes ([#12](https://github.com/snarfed/webutil/issues/12)):
+    * Resolve relative URLs against the final URL after redirects, not the original URL.
+    * Support empty `href`, ie the page is its own endpoint.
+    * Support `rel="https://webmention.org/"` in HTML, and both `http` and `https` without the trailing slash.
 
 ### 4.0 - 2026-12-26
 

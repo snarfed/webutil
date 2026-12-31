@@ -11,10 +11,11 @@ from ..webmention import discover, send
 
 class DiscoverTest(testutil.TestCase):
 
-  def _test(self, expected, html, status_code=200, response_headers=None):
+  def _test(self, expected, html, status_code=200, response_headers=None,
+            redirected_url=None):
     resp = requests_response(
         f'<html>{html}</html>', url='http://foo', status=status_code,
-        headers=response_headers)
+        headers=response_headers, redirected_url=redirected_url)
 
     with patch.object(util.session, 'get', return_value=resp):
       got = discover('http://foo')
@@ -50,11 +51,27 @@ class DiscoverTest(testutil.TestCase):
     self.assertEqual('http://endpoint', got.endpoint)
     self.assertEqual(resp2, got.response)
 
+  @patch.object(util.session, 'get', side_effect=[
+    requests_response(
+      """<html><meta http-equiv="refresh" content="0;URL='/baz'"></html>""",
+      url='http://foo', redirected_url='http://bar/baz'),
+  ])
+  def test_html_refresh_to_self_after_redirect(self, _):
+    got = discover('http://foo', follow_meta_refresh=True)
+    self.assertIsNone(got.endpoint)
+
   def test_html_relative(self):
     self._test('http://foo/bar', '<link rel="webmention" href="/bar">')
 
+  def test_html_relative_redirect(self):
+    self._test('http://bar/biff', '<link rel="webmention" href="/biff">',
+               redirected_url='http://bar/baz')
+
   def test_html_rel_url(self):
     self._test('http://foo/bar', '<link rel="http://webmention.org/" href="/bar">')
+
+  def test_html_rel_url_https(self):
+    self._test('http://foo/bar', '<link rel="https://webmention.org/" href="/bar">')
 
   def test_html_link_and_a(self):
     self._test('http://endpoint1', """\
@@ -76,7 +93,13 @@ class DiscoverTest(testutil.TestCase):
 """)
 
   def test_html_empty(self):
-    self._test(None, '<link rel="webmention/" href="">')
+    self._test('http://foo', '<link rel="webmention" href="">')
+
+  def test_html_no_href(self):
+    self._test('http://endpoint', """\
+<a rel="webmention">
+<link rel="webmention" href="http://endpoint">
+""")
 
   def test_html_unicode(self):
     self._test('http://☕/☕?☕=☕', '<link rel="webmention" href="http://☕/☕?☕=☕">')
@@ -110,6 +133,10 @@ class DiscoverTest(testutil.TestCase):
     self._test('http://foo/bar', '', response_headers={
       'Link': '</bar>; rel="webmention"',
     })
+
+  def test_header_relative_redirect(self):
+    self._test('http://bar/biff', '', redirected_url='http://bar/baz',
+               response_headers={'Link': '</biff>; rel="webmention"'})
 
   def test_header_quoted(self):
     self._test('http://endpoint', '', response_headers={
